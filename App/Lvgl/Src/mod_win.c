@@ -234,11 +234,10 @@ void mode_btn_event_cb(lv_event_t * e)
     uint32_t m = (uint32_t)(uintptr_t)lv_obj_get_user_data(btn);
     // g_oper_mode = (int)m;
 
-    // if(m < LV_ARRAY_SIZE(mode_str_tbl)) {
+    if (m < 2) {
         g_oper_mode = (int)m;
         lv_label_set_text(ui->lbl_mode, mode_str_tbl[m]);
-    // }
-
+    }
 
     Mode_window_close(ui);
 }

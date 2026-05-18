@@ -79,6 +79,7 @@ void uart2_puts_8d(char *str, uint8_t dat8)
 	if( (flag==1) || (((dat8%100)/10) > 0) )
 	{
 		uart2_putc( uart2_i2d((dat8%100)/10) );
+		flag = 1;
 	}
 
 	uart2_putc( uart2_i2d(dat8%10) );
@@ -98,16 +99,19 @@ void uart2_puts_16d(char *str, uint16_t dat16)
 	if( (flag==1) || (((dat16%10000)/1000) > 0) )
 	{
 		uart2_putc( uart2_i2d((uint8_t)((dat16%10000)/1000)) );
+		flag = 1;
 	}
 
 	if( (flag==1) || (((dat16%1000)/100) > 0) )
 	{
 		uart2_putc( uart2_i2d((uint8_t)((dat16%1000)/100)) );
+		flag = 1;
 	}
 
 	if( (flag==1) || (((dat16%100)/10) > 0) )
 	{
 		uart2_putc( uart2_i2d((uint8_t)((dat16%100)/10)) );
+		flag = 1;
 	}
 
 	uart2_putc( uart2_i2d((uint8_t)(dat16%10)) );

@@ -1,4 +1,6 @@
 #include "set_win.h"
+#include "src/core/lv_obj_pos.h"
+#include "src/misc/lv_area.h"
 
 uint32_t s_baud_tbl[3] = { 9600, 57600, 115200 };
 
@@ -8,6 +10,14 @@ typedef struct {
 } ip_cell_ctx_t;
 
 static ip_cell_ctx_t s_ip_ctx[4];
+
+void set_start_btn_event_cb(lv_event_t * e)
+{
+    ui_strobe_t * ui = (ui_strobe_t *)lv_event_get_user_data(e);
+    if(!ui) return;
+
+    Setting_window_open(ui);
+}
 
 void baud_btn_event_cb(lv_event_t * e)
 {
@@ -31,9 +41,12 @@ void baud_btn_event_cb(lv_event_t * e)
 
     /* === ★ widgets.c의 통신 상태 라벨 갱신 ★ === */
     if(ui->lbl_comm) {
-        char buf[8];
-        lv_snprintf(buf, sizeof(buf), "%lu", (unsigned long)g_rs232_baud);
+        char buf[24];
+        lv_snprintf(buf, sizeof(buf), "BSP:%lu", (unsigned long)g_rs232_baud);
         lv_label_set_text(ui->lbl_comm, buf);
+
+        lv_obj_set_width(ui->lbl_comm, LV_SIZE_CONTENT);    //너비 자동 조절
+        lv_obj_align(ui->lbl_comm, LV_ALIGN_TOP_RIGHT, -150, 2); //다시 정렬
     }
 }
 

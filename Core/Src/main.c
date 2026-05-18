@@ -42,6 +42,7 @@
 #include <stdio.h>
 #include <sys/types.h>
 #include "user_def.h"
+#include "ax_uart1.h"
 #include "ax_uart2.h"
 #include "packet_task.h"
 #include "ax_mcu_if.h"
@@ -49,6 +50,7 @@
 #include "reg_addr.h"
 #include "ax_eeprom_task.h"
 #include "com_widget.h"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -83,7 +85,7 @@ SDRAM_HandleTypeDef hsdram1;
 osThreadId MainTaskHandle;
 /* USER CODE BEGIN PV */
 
-static void MX_NVIC_Init(void);
+// static void MX_NVIC_Init(void);
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart);
 /* USER CODE END PV */
 
@@ -107,9 +109,12 @@ uint32_t g_rs232_baud = 115200;
 
 volatile bool btcp_connect = false;
 
-#define U2_RX_BUF_SZ 256  //uart 버퍼 크기
-volatile uint8_t u2_rx_buf[U2_RX_BUF_SZ];
-volatile uint16_t u2_rx_w = 0;
+volatile uint8_t uart1RxBuf[UART1_BUF_MAX];
+volatile uint16_t uart1RxIndex1 = 0, uart1RxIndex2 = 0;
+uint8_t rx1_data = 0;
+
+volatile uint8_t uart2RxBuf[UART2_BUF_MAX];
+volatile uint16_t uart2RxIndex1 = 0, uart2RxIndex2 = 0;
 uint8_t rx2_data = 0;
 
 uint8_t g_tcp_recv_buffer[TCP_RECV_BUF_SIZE];	//TCP로 데이터를 받는다...
@@ -119,7 +124,6 @@ volatile bool g_tcp_new_data_flag = false;
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-
 
 /* USER CODE END 0 */
 
@@ -170,7 +174,7 @@ int main(void)
   MX_DMA2D_Init();
   MX_LTDC_Init();
   /* USER CODE BEGIN 2 */
-  MX_NVIC_Init();
+  // MX_NVIC_Init();
 
   //LAN8742 RESET PIN
   HAL_GPIO_WritePin(GPIOC, GPIO_PIN_10, GPIO_PIN_RESET);
@@ -187,17 +191,8 @@ int main(void)
 
   setvbuf(stdout, NULL, _IONBF, 0); // No buffering
 
-  HAL_StatusTypeDef st = HAL_UART_Receive_IT(&huart2, &rx2_data, 1);
-  if(st != HAL_OK) {
-    uart2_puts("\r\nUSART2 Receive_IT failed\r\n");
-  }
-
-  printf("\r\n\r\n App Start 2025. 12. 10b \r\n");
-  uart2_puts("\r\n\r\n [Debug] App Start 2025. 12. 10b \r\n");
-
-//  HAL_UART_Receive_IT(&huart1, (uint8_t*) &rx1_data, 1);
-//  HAL_UART_Receive_IT(&huart2, (uint8_t*) &rx2_data, 1);
-  HAL_Delay(100);
+  HAL_UART_Receive_IT(&huart1, &rx1_data, 1);
+  HAL_UART_Receive_IT(&huart2, &rx2_data, 1);
 
   // -----------------------------------------------------------------------------
   // power on, eeprom 에서 데이터를 읽어옴.
@@ -206,15 +201,15 @@ int main(void)
   // default_value_init(); //기본 값
   // eeprom_save_sys();
 
-  eeprom_save_facotry();
+  // eeprom_save_facotry();
 
-  eeprom_load_sys();					// load sys data from eeprom
-  load_user_param(g_user_default);		// load trig_mode param from eeprom
-  eeprom_load_page_all();				// load sequence mode param from eeprom
+  // eeprom_load_sys();					// load sys data from eeprom
+  // load_user_param(g_user_default);		// load trig_mode param from eeprom
+  // eeprom_load_page_all();				// load sequence mode param from eeprom
 
-  mcu_write16(rSTROBE_EN, 0xffff);		// fpga write, strobe_enable
-  mcu_write16(rSTROBE_EN, 0xffff);
-  uart2_puts_16h("\r\n rSTROBE_EN : 0x", mcu_read16(rSTROBE_EN));
+  // mcu_write16(rSTROBE_EN, 0xffff);		// fpga write, strobe_enable
+  // mcu_write16(rSTROBE_EN, 0xffff);
+  // uart2_puts_16h("\r\n rSTROBE_EN : 0x", mcu_read16(rSTROBE_EN));
 
   /* USER CODE END 2 */
 
@@ -263,6 +258,7 @@ int main(void)
   * @brief System Clock Configuration
   * @retval None
   */
+
 void SystemClock_Config(void)
 {
   RCC_OscInitTypeDef RCC_OscInitStruct = {0};
@@ -274,22 +270,25 @@ void SystemClock_Config(void)
 
   /** Configure the main internal regulator output voltage
   */
-  __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE3);
+  __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE0);
 
   while(!__HAL_PWR_GET_FLAG(PWR_FLAG_VOSRDY)) {}
-
-  /** Macro to configure the PLL clock source
-  */
-  __HAL_RCC_PLL_PLLSOURCE_CONFIG(RCC_PLLSOURCE_HSE);
 
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI|RCC_OSCILLATORTYPE_HSE;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
   RCC_OscInitStruct.HSEState = RCC_HSE_ON;
-  RCC_OscInitStruct.HSIState = RCC_HSI_DIV1;
-  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
-  RCC_OscInitStruct.PLL.PLLState = RCC_PLL_NONE;
+  RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
+  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+  RCC_OscInitStruct.PLL.PLLM = 3;
+  RCC_OscInitStruct.PLL.PLLN = 60;
+  RCC_OscInitStruct.PLL.PLLP = 2;
+  RCC_OscInitStruct.PLL.PLLQ = 2;
+  RCC_OscInitStruct.PLL.PLLR = 2;
+  RCC_OscInitStruct.PLL.PLLRGE = RCC_PLL1VCIRANGE_3;
+  RCC_OscInitStruct.PLL.PLLVCOSEL = RCC_PLL1VCOWIDE;
+  RCC_OscInitStruct.PLL.PLLFRACN = 0;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
   {
     Error_Handler();
@@ -300,15 +299,15 @@ void SystemClock_Config(void)
   RCC_ClkInitStruct.ClockType = RCC_CLOCKTYPE_HCLK|RCC_CLOCKTYPE_SYSCLK
                               |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2
                               |RCC_CLOCKTYPE_D3PCLK1|RCC_CLOCKTYPE_D1PCLK1;
-  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_HSI;
+  RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
   RCC_ClkInitStruct.SYSCLKDivider = RCC_SYSCLK_DIV1;
-  RCC_ClkInitStruct.AHBCLKDivider = RCC_HCLK_DIV1;
-  RCC_ClkInitStruct.APB3CLKDivider = RCC_APB3_DIV1;
+  RCC_ClkInitStruct.AHBCLKDivider = RCC_HCLK_DIV2;
+  RCC_ClkInitStruct.APB3CLKDivider = RCC_APB3_DIV2;
   RCC_ClkInitStruct.APB1CLKDivider = RCC_APB1_DIV2;
   RCC_ClkInitStruct.APB2CLKDivider = RCC_APB2_DIV2;
   RCC_ClkInitStruct.APB4CLKDivider = RCC_APB4_DIV2;
 
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_1) != HAL_OK)
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_4) != HAL_OK)
   {
     Error_Handler();
   }
@@ -354,25 +353,18 @@ static void MX_DMA2D_Init(void)
 
 }
 
-static void MX_NVIC_Init(void)
-{
-//   /* DMA2D_IRQn interrupt configuration */
-//   HAL_NVIC_SetPriority(DMA2D_IRQn, 5, 0);
-//   HAL_NVIC_EnableIRQ(DMA2D_IRQn);
-  HAL_NVIC_SetPriority(USART2_IRQn, 6, 0);
-  HAL_NVIC_EnableIRQ(USART2_IRQn);
-}
+// static void MX_NVIC_Init(void)
+// {
+// //   /* DMA2D_IRQn interrupt configuration */
+// //   HAL_NVIC_SetPriority(DMA2D_IRQn, 5, 0);
+// //   HAL_NVIC_EnableIRQ(DMA2D_IRQn);
+//   HAL_NVIC_SetPriority(USART2_IRQn, 6, 0);
+//   HAL_NVIC_EnableIRQ(USART2_IRQn);
 
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
-{
-  if (huart->Instance == USART2)
-  {
-    u2_rx_buf[u2_rx_w++ % U2_RX_BUF_SZ] = rx2_data;
+//   HAL_NVIC_SetPriority(USART1_IRQn, 6, 0);
+//   HAL_NVIC_EnableIRQ(USART1_IRQn);
+// }
 
-    // 다음 바이트 수신 재개
-    HAL_UART_Receive_IT(&huart2, &rx2_data, 1);
-  }
-}
 
 /**
   * @brief I2C4 Initialization Function
@@ -390,7 +382,7 @@ static void MX_I2C4_Init(void)
 
   /* USER CODE END I2C4_Init 1 */
   hi2c4.Instance = I2C4;
-  hi2c4.Init.Timing = 0x00707CBB;
+  hi2c4.Init.Timing = 0x307075B1;
   hi2c4.Init.OwnAddress1 = 0;
   hi2c4.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
   hi2c4.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
@@ -837,12 +829,37 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+	  if (huart->Instance == USART1)
+	  {
+		  uart1RxBuf[uart1RxIndex1++] = rx1_data;
+		  if(uart1RxIndex1 >= UART1_BUF_MAX)
+			  uart1RxIndex1 = 0;
+
+	    // 다음 바이트 수신 재개
+	    HAL_UART_Receive_IT(&huart1, &rx1_data, 1);
+	  }
+
+  if (huart->Instance == USART2)
+  {
+	  uart2RxBuf[uart2RxIndex1++] = rx2_data;
+	  if(uart2RxIndex1 >= UART2_BUF_MAX)
+		  uart2RxIndex1 = 0;
+
+    // 다음 바이트 수신 재개
+    HAL_UART_Receive_IT(&huart2, &rx2_data, 1);
+  }
+
+
+}
+
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
     if (huart->Instance == USART2)
     {
-        uint32_t error_code = HAL_UART_GetError(huart);
-        printf("UART2 Error: 0x%lX\r\n", error_code);
+        // uint32_t error_code = HAL_UART_GetError(huart);
+        // printf("UART2 Error: 0x%lX\r\n", error_code);
         
         // Clear the error flags
         __HAL_UART_CLEAR_FLAG(huart, UART_CLEAR_OREF | UART_CLEAR_NEF | UART_CLEAR_FEF);
@@ -854,10 +871,10 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 
 void HAL_UART_AbortCpltCallback(UART_HandleTypeDef *huart)
 {
-	if (huart->Instance == USART2)
-	{
-		printf("UART2 Abort Complete\r\n");
-	}
+	// if (huart->Instance == USART2)
+	// {
+	// 	printf("UART2 Abort Complete\r\n");
+	// }
 }
 /* USER CODE END 4 */
 
@@ -871,6 +888,9 @@ void HAL_UART_AbortCpltCallback(UART_HandleTypeDef *huart)
 void StartDefaultTask(void const * argument)
 {
   /* init code for LWIP */
+  printf("\r\n\r\n [printf-1] App Start 2026. 02. 14b \r\n");
+  uart1_puts("\r\n\r\n [uart-1] App Start 2026. 02. 14b \r\n");
+  uart2_puts("\r\n\r\n [uart-2] App Start 2026. 02. 14b \r\n");
   MX_LWIP_Init();
   /* USER CODE BEGIN 5 */
   hwInit();
@@ -908,6 +928,29 @@ void StartDefaultTask(void const * argument)
   lv_indev_t * enc = lv_port_indev_get_encoder();
   widgets_bind_encoder(ui, enc);
 
+  printf("\r\n\r\n [printf-1] App Start 2026. 02. 14c \r\n");
+  uart1_puts("\r\n\r\n [uart-1b] App Start 2026. 02. 14c \r\n");
+  uart2_puts("\r\n\r\n [uart-2b] App Start 2026. 02. 14c \r\n");
+
+  osDelay(100);
+
+  // -----------------------------------------------------------------------------
+  // power on, eeprom 에서 데이터를 읽어옴.
+  // g_oper_mode =  0; //트리거모드
+  // g_oper_mode =  1; //시퀀스모드
+  // default_value_init(); //기본 값
+  // eeprom_save_sys();
+
+//  eeprom_save_facotry();
+
+  eeprom_load_sys();					// load sys data from eeprom
+  load_user_param(g_user_default);		// load trig_mode param from eeprom
+  eeprom_load_page_all();				// load sequence mode param from eeprom
+
+  mcu_write16(rSTROBE_EN, 0xffff);		// fpga write, strobe_enable
+  mcu_write16(rSTROBE_EN, 0xffff);
+  uart2_puts_16h("\r\n rSTROBE_EN : 0x", mcu_read16(rSTROBE_EN));
+
   uint32_t pre_time;
   pre_time = HAL_GetTick();
 
@@ -918,8 +961,6 @@ void StartDefaultTask(void const * argument)
     {
       pre_time = HAL_GetTick();
       HAL_GPIO_TogglePin(GPIOG, GPIO_PIN_12);
-
-      uart2_puts("\r\n\r\n [Debug] App Start 2025. 12. 10b \r\n");
 
       if(g_tcp_new_data_flag)
       {

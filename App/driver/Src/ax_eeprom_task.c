@@ -110,6 +110,8 @@ void eeprom_save_sys(void)
 {
 	uint8_t wdata[26];
 	uint16_t i;
+	uint16_t addr;
+	uint16_t j;
 
 	wdata[8] = g_user_default;
 	wdata[9] = g_seq_con.start_page;
@@ -124,6 +126,24 @@ void eeprom_save_sys(void)
 	wdata[21] = g_seq_con.repeat_page[5];
 	wdata[22] = g_seq_con.repeat_page[6];
 	wdata[23] = g_seq_con.repeat_page[7];
+
+	for(j=0; j<4; j++)
+	{
+		addr = j*0x80;
+		for(i=0; i<16; i++)
+		{
+			eeprom_write_channel_con(addr+i*8, &g_trig_con.ch_con[i]);
+		}
+	}
+
+	for(j=0; j<8; j++)
+	{
+		addr = EEP_ADDR_PAGE0 + j*0x80;
+		for(i=0; i<16; i++)
+		{
+			eeprom_write_channel_con(addr + i*8, &g_seq_con.page_con[j].ch_con[i]);
+		}
+	}
 
 	eeprom_write_nbyte(EEP_ADDR_SYS, &wdata[0], 24);
 

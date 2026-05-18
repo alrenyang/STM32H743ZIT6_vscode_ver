@@ -1,11 +1,13 @@
 #include "widgets.h"
 // #include "lv_port_indev.h"
+#include "ax_eeprom_task.h"
 #include "key_input.h"
 #include "lvgl.h"
 
 // #include "com_widget.h"
 #include "mod_win.h"
 #include "ch_win.h"
+#include "packet_task.h"
 #include "set_win.h"
 #include "int_win.h"
 #include "mem_win.h"
@@ -237,13 +239,14 @@ static void hotkey_poll_cb(lv_timer_t * t)
                 if(ui->INT_mask)      Int_window_close(ui);
                 if(ui->MEM_mask)      Mem_window_close(ui);
 
-            if(ui->seq_page > SLOT_MIN) {
-                ui->seq_page--;
-                widgets_table_refresh(ui);
+                if(ui->seq_page > SLOT_MIN) {
+                    ui->seq_page--;
+                    widgets_table_refresh(ui);
+                }
+
+                update_slot_label(ui, ui->lbl_slot_info);
             }
 
-            update_slot_label(ui, ui->lbl_slot_info);
-    }
             break;
 
         case USE_KEY_LOCK:
@@ -365,7 +368,7 @@ static void encoder_group_rebuild(ui_strobe_t * ui, lv_group_t * g)
     }
 
     if(ui->btn_start) lv_group_add_obj(g, ui->btn_start);
-    if(ui->btn_stop)  lv_group_add_obj(g, ui->btn_stop);
+    if(ui->btn_set)  lv_group_add_obj(g, ui->btn_set);
     if(ui->btn_save)  lv_group_add_obj(g, ui->btn_save);
     if(ui->btn_load)  lv_group_add_obj(g, ui->btn_load);
 }
@@ -428,7 +431,7 @@ ui_strobe_t * widgets_create_strobe_screen(void)
     lv_obj_clear_flag(p_info, LV_OBJ_FLAG_SCROLLABLE);
 
     ui->ch_count = CH_MAX;
-    table_build(ui, p_grid);
+    table_build(ui, p_grid);    // 테이블 생성
 
     lv_obj_set_flex_flow(p_info, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(p_info, 8, 0);
@@ -445,7 +448,6 @@ ui_strobe_t * widgets_create_strobe_screen(void)
                 SLOT_CNT);      // 8
 
     ui->lbl_slot_info = make_info_label(p_info, buf);
-
 
     make_info_label(p_info, "REPEAT (5)");
 
@@ -487,7 +489,7 @@ ui_strobe_t * widgets_create_strobe_screen(void)
     lv_obj_align(ui->lbl_mode, LV_ALIGN_TOP_RIGHT, -250, 2);
 
     ui->lbl_comm = lv_label_create(ui->header);
-    lv_label_set_text(ui->lbl_comm, "115200");
+    lv_label_set_text(ui->lbl_comm, "BSP:115200");
     lv_obj_add_style(ui->lbl_comm, &st_tag, 0);
     lv_obj_set_style_text_font(ui->lbl_comm, &lv_font_montserrat_12, 0);
     lv_obj_align(ui->lbl_comm, LV_ALIGN_TOP_RIGHT, -150, 2);
@@ -524,20 +526,50 @@ ui_strobe_t * widgets_create_strobe_screen(void)
         ui
     );
 
-    ui->btn_stop  = make_btn(ui->footer, "SET", false);
-    lv_obj_set_size(ui->btn_stop, 92, 25);
-    lv_obj_set_pos(ui->btn_stop, 6 + 92 + 8, 0);
+    ui->btn_set  = make_btn(ui->footer, "COM SET", false);
+    lv_obj_set_size(ui->btn_set, 92, 25);
+    lv_obj_set_pos(ui->btn_set, 6 + 92 + 8, 0);
+    /* 클릭 이벤트 등록 */
+    lv_obj_add_event_cb(
+        ui->btn_set,
+        set_start_btn_event_cb,
+        LV_EVENT_CLICKED,
+        ui
+    );
 
-    ui->btn_save = make_btn(ui->footer, "INT", false);
+    ui->btn_save = make_btn(ui->footer, "FNC SET", false);
     lv_obj_set_size(ui->btn_save, 92, 25);
     lv_obj_set_pos(ui->btn_save, w - (92*2 + 8 + 6), 0);
+    /* 클릭 이벤트 등록 */
+    lv_obj_add_event_cb(
+        ui->btn_save,
+        mode_int_btn_event_cb,
+        LV_EVENT_CLICKED,
+        ui
+    );
 
     ui->btn_load = make_btn(ui->footer, "MEMORY", false);
     lv_obj_set_size(ui->btn_load, 92, 25);
     lv_obj_set_pos(ui->btn_load, w - (92 + 6), 0);
+    /* 클릭 이벤트 등록 */
+    lv_obj_add_event_cb(
+        ui->btn_load,
+        mode_mem_btn_event_cb,
+        LV_EVENT_CLICKED,
+        ui
+    );
 
     lv_obj_move_foreground(ui->header);
     lv_obj_move_foreground(ui->footer);
+
+    eeprom_load_sys(); // EEPROM에서 시스템 설정 불러오기 (예: user_ip)
+
+    if(g_oper_mode == 0) {
+        eeprom_load_user(g_user_default); // 트리거 모드일 때는 user_default도 불러와서 바로 적용
+    } else if(g_oper_mode == 1) {
+        eeprom_load_page_all();
+    }
+    widgets_table_refresh(ui);
 
     ui->hotkey_timer = lv_timer_create(hotkey_poll_cb, 1, ui);
 

@@ -12,7 +12,10 @@
 
 #define		UART2_DEBUG_ON			// level 0 debug on
 
-#define		UART2_DEBUG_L2_ON		// level 2 debug on
+//#define		UART2_DEBUG_L2_ON		// level 2 debug on
+
+#define 	UART1_BUF_MAX 		256  //uart 버퍼 크기
+#define 	UART2_BUF_MAX 		256  //uart 버퍼 크기
 
 
 #define		ax_VERSION		":FTS3-16CH Ver 1.0;"

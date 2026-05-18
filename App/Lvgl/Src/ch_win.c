@@ -63,7 +63,7 @@ void CH_open(ui_strobe_t * ui)
     lv_obj_set_style_text_font(ui->ch_title, &lv_font_montserrat_16, 0);
 
     ui->chk_save_all = lv_checkbox_create(hdr_top);
-    lv_checkbox_set_text(ui->chk_save_all, "Save all");
+    lv_checkbox_set_text(ui->chk_save_all, "All Channel");
 
     lv_obj_set_style_bg_opa(ui->chk_save_all, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(ui->chk_save_all, 0, 0);
@@ -472,22 +472,22 @@ void ch_edit_timer_cb(lv_timer_t * t)
     switch(field) {
     case 0: { /* ON */
         int v = (int)ch->on + dir * step;
-        if(v < ON_MIN) v = ON_MIN;
-        if(v > ON_MAX) v = ON_MAX;
+        if(v < (int)ON_MIN) v = (int)ON_MAX;
+        else if(v > (int)ON_MAX) v = (int)ON_MIN;
         ch->on = (uint16_t)v;
     } break;
 
     case 1: { /* DELAY */
         int v = (int)ch->delay + dir * step;
-        if(v < DELAY_MIN) v = DELAY_MIN;
-        if(v > DELAY_MAX) v = DELAY_MAX;
+        if(v < (int)DELAY_MIN) v = (int)DELAY_MAX;
+        else if(v > (int)DELAY_MAX) v = (int)DELAY_MIN;
         ch->delay = (uint16_t)v;
     } break;
 
     case 2: { /* BLOCK */
         int v = (int)ch->block + dir * step;
-        if(v < BLOCK_MIN) v = BLOCK_MIN;
-        if(v > BLOCK_MAX) v = BLOCK_MAX;
+        if(v < (int)BLOCK_MIN) v = (int)BLOCK_MAX;
+        else if(v > (int)BLOCK_MAX) v = (int)BLOCK_MIN;
         ch->block = (uint16_t)v;
     } break;
 

@@ -18,6 +18,14 @@ static uint8_t int_idx_wrap(int idx)
     return (uint8_t)idx;
 }
 
+void mode_int_btn_event_cb(lv_event_t * e)
+{
+    ui_strobe_t * ui = (ui_strobe_t *)lv_event_get_user_data(e);
+    if(!ui) return;
+
+    Int_window_open(ui);
+}
+
 
 void int_target_btn_event_cb(lv_event_t * e)
 {

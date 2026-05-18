@@ -1,5 +1,13 @@
 #include "mem_win.h"
 
+void mode_mem_btn_event_cb(lv_event_t * e)
+{
+    ui_strobe_t * ui = (ui_strobe_t *)lv_event_get_user_data(e);
+    if(!ui) return;
+
+    Mem_window_open(ui);
+}
+
 void Mem_window_close(ui_strobe_t * ui)
 {
     if(!ui) return;

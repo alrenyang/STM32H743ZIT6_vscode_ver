@@ -27,7 +27,7 @@ typedef enum {
     CH_F_TRG,
 } ch_field_t;
 
-#define ON_MIN      1
+#define ON_MIN      0
 #define ON_MAX      9999
 #define DELAY_MIN   0
 #define DELAY_MAX   9999
@@ -68,7 +68,7 @@ typedef struct {
 
     /* Main action buttons (footer) */
     lv_obj_t * btn_start;
-    lv_obj_t * btn_stop;
+    lv_obj_t * btn_set;
     lv_obj_t * btn_save;
     lv_obj_t * btn_load;
 
