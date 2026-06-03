@@ -5,6 +5,7 @@
 #include "src/misc/lv_types.h"
 #include "com_widget.h"
 
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -28,7 +29,7 @@ typedef enum {
 } ch_field_t;
 
 #define ON_MIN      0
-#define ON_MAX      9999
+#define ON_MAX      999 // 9999에서 999로 줄임 (3자리로 표시하기 위해)
 #define DELAY_MIN   0
 #define DELAY_MAX   9999
 #define BLOCK_MIN   0
@@ -146,7 +147,7 @@ typedef struct {
 
     lv_obj_t * baud_btn[3];
     lv_obj_t * baud_lbl[3];
-    uint8_t    baud_idx;     // 0..2
+    uint8_t    baud_idx;     // 0.. 3 (0=9600, 1=19200, 2=57600, 3=115200)
 
     // lv_obj_t * tag_ip;   // IP tag container
     lv_obj_t * lbl_ip_info;

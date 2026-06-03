@@ -20,5 +20,7 @@ void eeprom_save_user(uint16_t user_num);
 void eeprom_load_user(uint16_t user_num);
 void eeprom_load_page(uint16_t page_num);
 void eeprom_load_page_all(void);
+void eeprom_save_page(uint16_t page_num);
+
 
 #endif /* INC_AX_EEPROM_TASK_H_ */

@@ -1,6 +1,8 @@
 #include "ch_win.h"
 #include "ui_styles.h"
 
+// void ch_panel_refresh(ui_strobe_t * ui);
+
 void CH_open(ui_strobe_t * ui)
 {
     if(!ui) return;
@@ -563,7 +565,7 @@ void CHPannel_close(ui_strobe_t * ui)
     lv_indev_t * enc = lv_port_indev_get_encoder();
     lv_indev_t * kp  = lv_port_indev_get_keypad();
 
-    /* ★ 잔류 입력 제거(중요) */
+    /* 잔류 입력 제거(중요) */
     if(enc) lv_indev_wait_release(enc);
     if(kp)  lv_indev_wait_release(kp);
 
@@ -592,7 +594,19 @@ void CHPannel_close(ui_strobe_t * ui)
         ui->ch_item_val[i] = NULL;
     }
 
-    eeprom_save_sys();
+    if(g_oper_mode == 1)//시퀀스모드
+    {
+        eeprom_save_page(ui->seq_page);
+    }else if(g_oper_mode == 0) //트리거 모드
+    {
+        st_trig_con * conf = get_trigger_con();
+        	// write fpga reg
+        for(int i=0; i<16; i++)
+        {
+            mcu_write_channel_con(rTRIG_SEL00_PX + i*4, &conf->ch_con[i]);
+        }
+    }
+
 }
 
 void ch_apply_to_all(ui_strobe_t * ui, uint16_t src)

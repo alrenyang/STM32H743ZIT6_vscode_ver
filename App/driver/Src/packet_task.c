@@ -18,11 +18,12 @@
 st_trig_con     g_trig_con;		// trig mode
 st_seq_con      g_seq_con;		// sequence mode
 st_rcv_packet 	g_rcv_packet;
-uint8_t         g_interlock[USER_MAX];
+uint8_t         g_interlock;
 uint8_t         g_user_default;
 uint8_t         g_oper_mode ;
 uint8_t			g_sys_rst_flag;
 uint8_t			g_factory_rst_flag;
+uint8_t		    g_baudrate;
 
 
 int packet_ontime(void);

@@ -2,13 +2,13 @@
 #include "src/core/lv_obj_pos.h"
 #include "src/misc/lv_area.h"
 
-uint32_t s_baud_tbl[3] = { 9600, 57600, 115200 };
-
+uint32_t s_baud_tbl[4] = { 9600, 19200, 57600, 115200 }; // baud rate options
 typedef struct {
     ui_strobe_t * ui;
     uint8_t      idx;   // 0..3
 } ip_cell_ctx_t;
 
+extern uint32_t g_rs232_baud;
 static ip_cell_ctx_t s_ip_ctx[4];
 
 void set_start_btn_event_cb(lv_event_t * e)
@@ -31,7 +31,8 @@ void baud_btn_event_cb(lv_event_t * e)
     if(idx < 0 || idx >= 3) return;
 
     ui->baud_idx = (uint8_t)idx;
-    g_rs232_baud = s_baud_tbl[idx];
+    g_baudrate = idx;
+    // g_rs232_baud = s_baud_tbl[idx];
 
     /* === 선택 상태 갱신 === */
     for(int i = 0; i < 3; i++) {
@@ -42,7 +43,7 @@ void baud_btn_event_cb(lv_event_t * e)
     /* === ★ widgets.c의 통신 상태 라벨 갱신 ★ === */
     if(ui->lbl_comm) {
         char buf[24];
-        lv_snprintf(buf, sizeof(buf), "BSP:%lu", (unsigned long)g_rs232_baud);
+        lv_snprintf(buf, sizeof(buf), "BSP:%lu", (unsigned long)s_baud_tbl[idx]);
         lv_label_set_text(ui->lbl_comm, buf);
 
         lv_obj_set_width(ui->lbl_comm, LV_SIZE_CONTENT);    //너비 자동 조절
@@ -175,7 +176,7 @@ void Setting_window_open(ui_strobe_t * ui)
 
     /* ================= Title ================= */
     lv_obj_t * title = lv_label_create(ui->SETTING_panel);
-    lv_label_set_text(title, "SETTING");
+    lv_label_set_text(title, "COMM SET");
     lv_obj_set_style_text_color(title, lv_color_white(), 0);
     lv_obj_set_style_text_line_space(title, 0, 0);
 
@@ -186,11 +187,11 @@ void Setting_window_open(ui_strobe_t * ui)
     lv_obj_set_height(row_baud, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(row_baud, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_all(row_baud, 0, 0);
-    lv_obj_set_style_pad_row(row_baud, 6, 0);   // 라벨-버튼 간격
-    lv_obj_set_style_pad_column(row_baud, 6, 0);
+    lv_obj_set_style_pad_row(row_baud, 4, 0);   // 라벨-버튼 간격
+    lv_obj_set_style_pad_column(row_baud, 4, 0);
 
     lv_obj_t * lbl_baud = lv_label_create(row_baud);
-    lv_label_set_text(lbl_baud, "RS232 Baud");
+    lv_label_set_text(lbl_baud, "RS232 Baud Rate");
     lv_obj_set_style_text_color(lbl_baud, lv_color_white(), 0);
 
     /* 버튼 라인 */
@@ -199,16 +200,16 @@ void Setting_window_open(ui_strobe_t * ui)
     lv_obj_set_width(baud_line, LV_PCT(100));
     lv_obj_set_height(baud_line, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(baud_line, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_row(baud_line, 6, 0);
-    lv_obj_set_style_pad_column(baud_line, 8, 0);
+    lv_obj_set_style_pad_row(baud_line, 4, 0);
+    lv_obj_set_style_pad_column(baud_line, 4, 0);
 
     /* 초기 선택값(예: g_rs232_baud 기반) */
-    ui->baud_idx = 2; // 기본 115200
-    for(int i=0;i<3;i++){
+    ui->baud_idx =  3; // 기본 115200
+    for(int i=0;i<4;i++){
         if(g_rs232_baud == s_baud_tbl[i]) { ui->baud_idx = (uint8_t)i; break; }
     }
 
-    for(int i = 0; i < 3; i++) {
+    for(int i = 0; i < 4; i++) {
         ui->baud_btn[i] = lv_btn_create(baud_line);
         lv_obj_set_size(ui->baud_btn[i], 72, 30);
 
@@ -233,7 +234,7 @@ void Setting_window_open(ui_strobe_t * ui)
     }
 
     /* 초기 체크 반영 */
-    for(int i = 0; i < 3; i++) {
+    for(int i = 0; i < 4; i++) {
         if(i == ui->baud_idx) lv_obj_add_state(ui->baud_btn[i], LV_STATE_CHECKED);
         else                  lv_obj_clear_state(ui->baud_btn[i], LV_STATE_CHECKED);
     }
@@ -307,7 +308,7 @@ void Setting_window_open(ui_strobe_t * ui)
     lv_obj_set_width(row_btn, LV_PCT(100));
     lv_obj_set_height(row_btn, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(row_btn, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_all(row_btn, 0, 0);
+    lv_obj_set_style_pad_all(row_btn,  0, 0);
 
     ui->btn_close = mode_make_btn(row_btn, "CLOSE");
     lv_obj_add_event_cb(ui->btn_close,setting_close_event_cb, LV_EVENT_CLICKED, ui);
@@ -333,6 +334,7 @@ void Setting_window_open(ui_strobe_t * ui)
     lv_group_add_obj(ui->grp_setting, ui->baud_btn[0]);
     lv_group_add_obj(ui->grp_setting, ui->baud_btn[1]);
     lv_group_add_obj(ui->grp_setting, ui->baud_btn[2]);
+    lv_group_add_obj(ui->grp_setting, ui->baud_btn[3]);
     lv_group_add_obj(ui->grp_setting, ui->ip_cell[0].btn);
     lv_group_add_obj(ui->grp_setting, ui->ip_cell[1].btn);
     lv_group_add_obj(ui->grp_setting, ui->ip_cell[2].btn);
@@ -411,7 +413,7 @@ void Setting_window_close(ui_strobe_t * ui)
     }
 
     ui->btn_close = NULL;
-    eeprom_save_sys();
+    eeprom_save_sys();  //baud rate, tcp/ip 저장, 등 변수 저
 }
 
 

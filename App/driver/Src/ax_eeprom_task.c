@@ -113,10 +113,12 @@ void eeprom_save_sys(void)
 	uint16_t addr;
 	uint16_t j;
 
+	wdata[0] = g_interlock;
 	wdata[8] = g_user_default;
 	wdata[9] = g_seq_con.start_page;
 	wdata[10] = g_seq_con.end_page;
 	wdata[11] = g_oper_mode;
+	wdata[12] = g_baudrate;
 
 	wdata[16] = g_seq_con.repeat_page[0];
 	wdata[17] = g_seq_con.repeat_page[1];
@@ -127,27 +129,28 @@ void eeprom_save_sys(void)
 	wdata[22] = g_seq_con.repeat_page[6];
 	wdata[23] = g_seq_con.repeat_page[7];
 
-	for(j=0; j<4; j++)
-	{
-		addr = j*0x80;
-		for(i=0; i<16; i++)
-		{
-			eeprom_write_channel_con(addr+i*8, &g_trig_con.ch_con[i]);
-		}
-	}
+	// for(j=0; j<4; j++)
+	// {
+	// 	addr = j*0x80;
+	// 	for(i=0; i<16; i++)
+	// 	{
+	// 		eeprom_write_channel_con(addr+i*8, &g_trig_con.ch_con[i]);
+	// 	}
+	// }
 
-	for(j=0; j<8; j++)
-	{
-		addr = EEP_ADDR_PAGE0 + j*0x80;
-		for(i=0; i<16; i++)
-		{
-			eeprom_write_channel_con(addr + i*8, &g_seq_con.page_con[j].ch_con[i]);
-		}
-	}
+	// for(j=0; j<8; j++)
+	// {
+	// 	addr = EEP_ADDR_PAGE0 + j*0x80;
+	// 	for(i=0; i<16; i++)
+	// 	{
+	// 		eeprom_write_channel_con(addr + i*8, &g_seq_con.page_con[j].ch_con[i]);
+	// 	}
+	// }
 
 	eeprom_write_nbyte(EEP_ADDR_SYS, &wdata[0], 24);
 
 	// fpga write
+	mcu_write16(rINTER_LOCK, (uint16_t)g_interlock);
 	mcu_write16(rPAGE_SEL, (uint16_t)g_user_default);
 	mcu_write16(rPAGE_START, (uint16_t)g_seq_con.start_page);
 	mcu_write16(rPAGE_END, (uint16_t)g_seq_con.end_page);
@@ -167,10 +170,12 @@ void eeprom_load_sys(void)
 
 	eeprom_read_nbyte(EEP_ADDR_SYS, &rdata[0], 24);
 
+	g_interlock          = rdata[0] ;
 	g_user_default       = rdata[8] ;
 	g_seq_con.start_page = rdata[9] ;
 	g_seq_con.end_page   = rdata[10];
 	g_oper_mode          = rdata[11];
+	g_baudrate           = rdata[12];
 
 	g_seq_con.repeat_page[0] = rdata[16];
 	g_seq_con.repeat_page[1] = rdata[17];
@@ -310,4 +315,29 @@ void eeprom_load_page_all(void)
 
 	for(i=0; i<8; i++)
 		eeprom_load_page(i);
+}
+
+void eeprom_save_page(uint16_t page_num)
+{
+	uint16_t i;
+
+	// write fpga reg
+	for(i=0; i<16; i++)
+	{
+		//mcu_write_channel_con(rTRIG_SEL00_P0 + page_num*0x40, &g_seq_con.page_con[page_num].ch_con[i]);
+		mcu_write16(rON_TIME00_P0 + page_num*0x40 + i*4, g_seq_con.page_con[page_num].ch_con[i].on);
+	}
+#ifdef	UART2_DEBUG_L2_ON	
+	uart2_puts_16dn("fpga write on_time, page : ", page_num);
+#endif
+
+	// write eeprom
+	for(i=0; i<16; i++)
+	{
+		eeprom_write_channel_con(EEP_ADDR_PAGE0 + page_num*0x80 + i*8, &g_seq_con.page_con[page_num].ch_con[i]);
+	}
+
+#ifdef	UART2_DEBUG_L2_ON
+	uart2_puts_16dn("eeprom write page : ", page_num);
+#endif
 }

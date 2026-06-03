@@ -4,6 +4,8 @@
 #include "ax_eeprom_task.h"
 #include "ui_styles.h"
 #include "key_input.h"
+#include "reg_addr.h"
+#include "ax_mcu_if.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -28,7 +30,7 @@
 
 extern const char * const mode_str_tbl[];
 extern lv_group_t * s_group;
-extern uint32_t g_rs232_baud;
+// extern uint32_t g_baudrate;
 extern uint8_t  user_ip[4];
 
 
@@ -38,5 +40,5 @@ extern uint8_t  user_ip[4];
 //     "MODE: RS232",
 //     "MODE: ETHERNET"
 // };
-
+// void ch_panel_refresh(ui_strobe_t * ui);
 lv_obj_t * mode_make_btn(lv_obj_t * parent, const char * txt);

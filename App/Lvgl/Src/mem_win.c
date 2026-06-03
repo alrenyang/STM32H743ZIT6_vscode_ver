@@ -32,7 +32,7 @@ void Mem_window_close(ui_strobe_t * ui)
 
     ui->MEM_panel = NULL;
     ui->MEM_btn_close = NULL;
-    eeprom_save_sys();
+    // eeprom_save_sys();
 }
 
 void Mem_mask_event_cb(lv_event_t * e)
@@ -101,7 +101,7 @@ void Mem_window_open(ui_strobe_t * ui)
     lv_obj_set_width(user_block, LV_PCT(100));
     lv_obj_set_height(user_block, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(user_block, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(user_block, 10, 0);     // Save/Load 줄 간격
+    lv_obj_set_style_pad_row(user_block, 2, 0);     // Save/Load 줄 간격
 
     /* ---------- Row 1: User Save ---------- */
     lv_obj_t * row_save = lv_obj_create(user_block);
@@ -113,7 +113,7 @@ void Mem_window_open(ui_strobe_t * ui)
                         LV_FLEX_ALIGN_START,
                         LV_FLEX_ALIGN_CENTER,
                         LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row_save, 12, 0);    // 라벨-버튼 간격
+    lv_obj_set_style_pad_column(row_save, 2, 0);    // 라벨-버튼 간격
 
     lv_obj_t * lbl_save = lv_label_create(row_save);
     lv_label_set_text(lbl_save, "User Save");
@@ -152,9 +152,9 @@ void Mem_window_open(ui_strobe_t * ui)
     lv_obj_set_user_data(b_save2, (void *)(intptr_t)1);
     lv_obj_set_user_data(b_save3, (void *)(intptr_t)2);
 
-    lv_obj_add_event_cb(b_save1, mem_btn_event_cb, LV_EVENT_CLICKED, ui);
-    lv_obj_add_event_cb(b_save2, mem_btn_event_cb, LV_EVENT_CLICKED, ui);
-    lv_obj_add_event_cb(b_save3, mem_btn_event_cb, LV_EVENT_CLICKED, ui);
+    lv_obj_add_event_cb(b_save1, mem_btn_event_savecb, LV_EVENT_CLICKED, ui);
+    lv_obj_add_event_cb(b_save2, mem_btn_event_savecb, LV_EVENT_CLICKED, ui);
+    lv_obj_add_event_cb(b_save3, mem_btn_event_savecb, LV_EVENT_CLICKED, ui);
 
 
     /* ---------- Row 2: User Load ---------- */
@@ -167,7 +167,7 @@ void Mem_window_open(ui_strobe_t * ui)
                         LV_FLEX_ALIGN_START,
                         LV_FLEX_ALIGN_CENTER,
                         LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(row_load, 12, 0);
+    lv_obj_set_style_pad_column(row_load, 2, 0);
 
     lv_obj_t * lbl_load = lv_label_create(row_load);
     lv_label_set_text(lbl_load, "User Load");
@@ -201,13 +201,64 @@ void Mem_window_open(ui_strobe_t * ui)
     lv_obj_add_style(b_load3, &g_st_set_btn_focus, LV_STATE_FOCUSED);
     lv_obj_add_style(b_load3, &g_st_set_btn_focus, LV_STATE_PRESSED);
 
-    lv_obj_set_user_data(b_load1, (void *)(intptr_t)3);
-    lv_obj_set_user_data(b_load2, (void *)(intptr_t)4);
-    lv_obj_set_user_data(b_load3, (void *)(intptr_t)5);
+    lv_obj_set_user_data(b_load1, (void *)(intptr_t)0);
+    lv_obj_set_user_data(b_load2, (void *)(intptr_t)1);
+    lv_obj_set_user_data(b_load3, (void *)(intptr_t)2);
 
     lv_obj_add_event_cb(b_load1, mem_btn_event_cb, LV_EVENT_CLICKED, ui);
     lv_obj_add_event_cb(b_load2, mem_btn_event_cb, LV_EVENT_CLICKED, ui);
     lv_obj_add_event_cb(b_load3, mem_btn_event_cb, LV_EVENT_CLICKED, ui);
+    /* ================= BOOT Memory================= */
+    lv_obj_t * row_boot = lv_obj_create(user_block);
+    lv_obj_remove_style_all(row_boot);
+    lv_obj_set_width(row_boot, LV_PCT(100));
+    lv_obj_set_height(row_boot, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row_boot, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row_boot,
+                        LV_FLEX_ALIGN_START,
+                        LV_FLEX_ALIGN_CENTER,
+                        LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row_boot, 2, 0);
+
+    lv_obj_t * lbl_boot = lv_label_create(row_boot);
+    lv_label_set_text(lbl_boot, "BOOT Memory");
+    lv_obj_set_style_text_color(lbl_boot, lv_color_white(), 0);
+    lv_obj_set_width(lbl_boot, 90);   // Save와 동일 폭
+
+    lv_obj_t * line_boot = lv_obj_create(row_boot);
+    lv_obj_remove_style_all(line_boot);
+    lv_obj_set_height(line_boot, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(line_boot, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(line_boot, 8, 0);
+    lv_obj_set_flex_grow(line_boot, 1);
+
+    lv_obj_t * b_boot1 = mode_make_btn(line_boot, "0");
+    lv_obj_t * b_boot2 = mode_make_btn(line_boot, "1");
+    lv_obj_t * b_boot3 = mode_make_btn(line_boot, "2");
+
+    lv_obj_set_width(b_boot1, 48);
+    lv_obj_set_width(b_boot2, 48);
+    lv_obj_set_width(b_boot3, 48);
+
+    lv_obj_add_style(b_boot1, &g_st_set_btn, 0);
+    lv_obj_add_style(b_boot1, &g_st_set_btn_focus, LV_STATE_FOCUSED);
+    lv_obj_add_style(b_boot1, &g_st_set_btn_focus, LV_STATE_PRESSED);
+
+    lv_obj_add_style(b_boot2, &g_st_set_btn, 0);
+    lv_obj_add_style(b_boot2, &g_st_set_btn_focus, LV_STATE_FOCUSED);
+    lv_obj_add_style(b_boot2, &g_st_set_btn_focus, LV_STATE_PRESSED);
+
+    lv_obj_add_style(b_boot3, &g_st_set_btn, 0);
+    lv_obj_add_style(b_boot3, &g_st_set_btn_focus, LV_STATE_FOCUSED);
+    lv_obj_add_style(b_boot3, &g_st_set_btn_focus, LV_STATE_PRESSED);
+
+    lv_obj_set_user_data(b_boot1, (void *)(intptr_t)0);
+    lv_obj_set_user_data(b_boot2, (void *)(intptr_t)1);
+    lv_obj_set_user_data(b_boot3, (void *)(intptr_t)2);
+
+    lv_obj_add_event_cb(b_boot1, mem_btn_event_bootcb, LV_EVENT_CLICKED, ui);
+    lv_obj_add_event_cb(b_boot2, mem_btn_event_bootcb, LV_EVENT_CLICKED, ui);
+    lv_obj_add_event_cb(b_boot3, mem_btn_event_bootcb, LV_EVENT_CLICKED, ui);
 
     /* ================= Button: CLOSE only ================= */
     lv_obj_t * row_btn = lv_obj_create(ui->MEM_panel);
@@ -216,7 +267,7 @@ void Mem_window_open(ui_strobe_t * ui)
     lv_obj_set_height(row_btn, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(row_btn, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_all(row_btn, 0, 0);
-    lv_obj_set_style_margin_top(row_btn, 25, 0);   // 숫자 조절
+    lv_obj_set_style_margin_top(row_btn, 5, 0);   // 숫자 조절
 
     ui->btn_close = mode_make_btn(row_btn, "CLOSE");
     lv_obj_add_event_cb(ui->btn_close,mem_close_event_cb, LV_EVENT_CLICKED, ui);
@@ -245,6 +296,9 @@ void Mem_window_open(ui_strobe_t * ui)
     lv_group_add_obj(ui->MEM_grp, b_load1);
     lv_group_add_obj(ui->MEM_grp, b_load2);
     lv_group_add_obj(ui->MEM_grp, b_load3);
+    lv_group_add_obj(ui->MEM_grp, b_boot1);
+    lv_group_add_obj(ui->MEM_grp, b_boot2);
+    lv_group_add_obj(ui->MEM_grp, b_boot3);
     lv_group_add_obj(ui->MEM_grp, ui->btn_close);
 
     lv_group_focus_obj(b_save1);
@@ -273,36 +327,170 @@ void mem_btn_event_cb(lv_event_t * e)
     uint8_t n_vlue = 0;
     if(m == 0){
         n_vlue = 0;
-        g_user_default = n_vlue;
+        eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        // eeprom_save_user(n_vlue);
+        // g_user_default = n_vlue;
         //eeprom에 저장
     }else if(m == 1){
         n_vlue = 1;
-        g_user_default = n_vlue;
+        eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        // eeprom_save_user(n_vlue);
+        // g_user_default = n_vlue;
         //eeprom에 저장
     }else if(m == 2){
-        n_vlue = 2;
-        g_user_default = n_vlue;
+        n_vlue = 2; 
+        eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        // eeprom_save_user(n_vlue);
+        // g_user_default = n_vlue;
         //eeprom에 저장
-    }else if(m == 3){
-        n_vlue = 0;
-        //eeprom에서 g_user_default를 불러와 테이블 리로드
-        widgets_table_refresh(ui);
-    }else if(m == 4){
-        n_vlue = 1;
-        //eeprom에서 g_user_default를 불러와 테이블 리로드
-        widgets_table_refresh(ui);
-    }else if(m == 5){
-        n_vlue = 2;
-        //eeprom에서 g_user_default를 불러와 테이블 리로드
-        widgets_table_refresh(ui);
+    }else{
+        n_vlue = 0; //나머지일떄는 모두 0으로 초기화
+        eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        // eeprom_save_user(n_vlue);
+        // g_user_default = n_vlue;
     }
+    // else if(m == 3){
+    //     n_vlue = 0;
+    //     //eeprom에서 g_user_default를 불러와 테이블 리로드
+    //     widgets_table_refresh(ui);
+    // }else if(m == 4){
+    //     n_vlue = 1;
+    //     //eeprom에서 g_user_default를 불러와 테이블 리로드
+    //     widgets_table_refresh(ui);
+    // }else if(m == 5){
+    //     n_vlue = 2;
+    //     //eeprom에서 g_user_default를 불러와 테이블 리로드
+    //     widgets_table_refresh(ui);
+    // }
 
     /* MEM 라벨 갱신 */
     if(ui->lbl_mem) {
         char buf[16];
-        snprintf(buf, sizeof(buf), "MEM: %u", n_vlue);
+        snprintf(buf, sizeof(buf), "MLM: %u", n_vlue);  //MEM: 1/2/3 //
         lv_label_set_text(ui->lbl_mem, buf);
     }
+
+    ch_panel_refresh(ui);   //현재 load한 메모리 페이지에 맞춰 채널 설정값 갱신
+
+    Mem_window_close(ui);
+}
+
+void mem_btn_event_savecb(lv_event_t * e)
+{
+    ui_strobe_t * ui = (ui_strobe_t *)lv_event_get_user_data(e);
+    if(!ui) return;
+
+    if(lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+
+    lv_obj_t * btn = lv_event_get_target(e);
+    uint32_t m = (uint32_t)(uintptr_t)lv_obj_get_user_data(btn);
+
+    uint8_t n_vlue = 0;
+    if(m == 0){
+        n_vlue = 0;
+        // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        eeprom_save_user(n_vlue);
+        // g_user_default = n_vlue;
+        //eeprom에 저장
+    }else if(m == 1){
+        n_vlue = 1;
+        // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        eeprom_save_user(n_vlue);
+        // g_user_default = n_vlue;
+        //eeprom에 저장
+    }else if(m == 2){
+        n_vlue = 2; 
+        // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        eeprom_save_user(n_vlue);
+        // g_user_default = n_vlue;
+        //eeprom에 저장
+    }else{
+        n_vlue = 0; //나머지일떄는 모두 0으로 초기화
+        // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        eeprom_save_user(n_vlue);
+        // g_user_default = n_vlue;
+    }
+    // else if(m == 3){
+    //     n_vlue = 0;
+    //     //eeprom에서 g_user_default를 불러와 테이블 리로드
+    //     widgets_table_refresh(ui);
+    // }else if(m == 4){
+    //     n_vlue = 1;
+    //     //eeprom에서 g_user_default를 불러와 테이블 리로드
+    //     widgets_table_refresh(ui);
+    // }else if(m == 5){
+    //     n_vlue = 2;
+    //     //eeprom에서 g_user_default를 불러와 테이블 리로드
+    //     widgets_table_refresh(ui);
+    // }
+
+    /* MEM 라벨 갱신 */
+    if(ui->lbl_mem) {
+        char buf[16];
+        snprintf(buf, sizeof(buf), "MSM: %u", n_vlue);
+        lv_label_set_text(ui->lbl_mem, buf);
+    }
+
+    Mem_window_close(ui);
+}
+
+void mem_btn_event_bootcb(lv_event_t * e)
+{
+    ui_strobe_t * ui = (ui_strobe_t *)lv_event_get_user_data(e);
+    if(!ui) return;
+
+    if(lv_event_get_code(e) != LV_EVENT_CLICKED) return;
+
+    lv_obj_t * btn = lv_event_get_target(e);
+    uint32_t m = (uint32_t)(uintptr_t)lv_obj_get_user_data(btn);
+
+    uint8_t n_vlue = 0;
+    if(m == 0){
+        n_vlue = 0;
+        // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        // eeprom_save_user(n_vlue);
+        g_user_default = n_vlue;
+        //eeprom에 저장
+    }else if(m == 1){
+        n_vlue = 1;
+        // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        // eeprom_save_user(n_vlue);
+        g_user_default = n_vlue;
+        //eeprom에 저장
+    }else if(m == 2){
+        n_vlue = 2; 
+        // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        // eeprom_save_user(n_vlue);
+        g_user_default = n_vlue;
+        //eeprom에 저장
+    }else{
+        n_vlue = 0; //나머지일떄는 모두 0으로 초기화
+        // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
+        // eeprom_save_user(n_vlue);
+        g_user_default = n_vlue;
+    }
+    // else if(m == 3){
+    //     n_vlue = 0;
+    //     //eeprom에서 g_user_default를 불러와 테이블 리로드
+    //     widgets_table_refresh(ui);
+    // }else if(m == 4){
+    //     n_vlue = 1;
+    //     //eeprom에서 g_user_default를 불러와 테이블 리로드
+    //     widgets_table_refresh(ui);
+    // }else if(m == 5){
+    //     n_vlue = 2;
+    //     //eeprom에서 g_user_default를 불러와 테이블 리로드
+    //     widgets_table_refresh(ui);
+    // }
+
+    // /* MEM 라벨 갱신 */
+    // if(ui->lbl_mem) {
+    //     char buf[16];
+    //     snprintf(buf, sizeof(buf), "MEM: %u", n_vlue);
+    //     lv_label_set_text(ui->lbl_mem, buf);
+    // }
+
+    eeprom_save_sys();  //baud rate, tcp/ip 저장, 등 변수 저장
 
     Mem_window_close(ui);
 }

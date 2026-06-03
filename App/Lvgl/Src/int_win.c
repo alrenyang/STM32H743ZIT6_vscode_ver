@@ -138,6 +138,7 @@ void Int_window_close(ui_strobe_t * ui)
 
     ui->INT_panel = NULL;
     ui->INT_btn_close = NULL;
+
     eeprom_save_sys();
 }
 
@@ -259,8 +260,8 @@ void Int_window_open(ui_strobe_t * ui)
     lv_obj_t * b_mode1 = mode_make_btn(row_btns, "1");
     lv_obj_t * b_mode2 = mode_make_btn(row_btns, "2");
     lv_obj_t * b_mode3 = mode_make_btn(row_btns, "4");
-    lv_obj_t * b_mode4 = mode_make_btn(row_btns, "6");
-    lv_obj_t * b_mode5 = mode_make_btn(row_btns, "8");
+    lv_obj_t * b_mode4 = mode_make_btn(row_btns, "8");
+    lv_obj_t * b_mode5 = mode_make_btn(row_btns, "16");
 
     /* 버튼 스타일은 그대로 */
     lv_obj_add_style(b_mode1, &g_st_set_btn, 0);
@@ -283,7 +284,7 @@ void Int_window_open(ui_strobe_t * ui)
     lv_obj_add_style(b_mode5, &g_st_set_btn_focus, LV_STATE_FOCUSED);
     lv_obj_add_style(b_mode5, &g_st_set_btn_focus, LV_STATE_PRESSED);
 
-    if(ui->int_sel_idx <= 0 || ui->int_sel_idx > 8){
+    if(ui->int_sel_idx <= 0 || ui->int_sel_idx > 16){
         ui->int_sel_idx = 1;
     }
     if(ui->int_sel_idx == 1){
@@ -295,10 +296,10 @@ void Int_window_open(ui_strobe_t * ui)
     if(ui->int_sel_idx == 4){
         lv_obj_add_state(b_mode3, LV_STATE_CHECKED);
     }
-    if(ui->int_sel_idx == 6){
+    if(ui->int_sel_idx == 8){
         lv_obj_add_state(b_mode4, LV_STATE_CHECKED);
     }
-    if(ui->int_sel_idx == 8){
+    if(ui->int_sel_idx == 16){
         lv_obj_add_state(b_mode5, LV_STATE_CHECKED);
     }
 
@@ -470,14 +471,14 @@ void int_btn_event_cb(lv_event_t * e)
         n_vlue = 2;
         ui->int_sel_idx = 2;
     }else if(m == 2){
-        n_vlue = 4;
+        n_vlue = 3;
         ui->int_sel_idx = 4;
     }else if(m == 3){
-        n_vlue = 6;
-        ui->int_sel_idx = 6;
-    }else if(m == 4){
-        n_vlue = 8;
+        n_vlue = 4;
         ui->int_sel_idx = 8;
+    }else if(m == 4){
+        n_vlue = 5;
+        ui->int_sel_idx = 16;
     }
 
     /* 이전 선택 버튼 체크 해제 */
@@ -495,10 +496,11 @@ void int_btn_event_cb(lv_event_t * e)
     if(ui->lbl_interlock) {
         char buf[16];
         // snprintf(buf, sizeof(buf), "INT: %u", m);
-        snprintf(buf, sizeof(buf), "INT: %lu", (unsigned long)n_vlue);
+        snprintf(buf, sizeof(buf), "INT: %lu", (unsigned long)ui->int_sel_idx);
         lv_label_set_text(ui->lbl_interlock, buf);
     }
 
+    g_interlock = n_vlue;
     // Int_window_close(ui);
 }
 

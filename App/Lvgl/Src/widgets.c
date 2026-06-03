@@ -563,13 +563,14 @@ ui_strobe_t * widgets_create_strobe_screen(void)
     lv_obj_move_foreground(ui->footer);
 
     eeprom_load_sys(); // EEPROM에서 시스템 설정 불러오기 (예: user_ip)
+    eeprom_load_user(g_user_default); //eeprom 에서 user_default 설정 불러오기 (예: trig_mode)
+    eeprom_load_page_all(); // EEPROM에서 시퀀스 페이지 설정 불러오기
 
-    if(g_oper_mode == 0) {
-        eeprom_load_user(g_user_default); // 트리거 모드일 때는 user_default도 불러와서 바로 적용
-    } else if(g_oper_mode == 1) {
-        eeprom_load_page_all();
-    }
     widgets_table_refresh(ui);
+
+    // char buf[16];
+    snprintf(buf, sizeof(buf), "MEM: %u", g_user_default);
+    lv_label_set_text(ui->lbl_mem, buf);
 
     ui->hotkey_timer = lv_timer_create(hotkey_poll_cb, 1, ui);
 

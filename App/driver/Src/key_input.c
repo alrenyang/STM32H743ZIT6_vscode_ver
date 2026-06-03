@@ -8,7 +8,7 @@
  *  - 눌렀을 때 GPIO가 HIGH면 GPIO_PIN_SET
  * ========================= */
 #ifndef KEY_ACTIVE_LEVEL
-#define KEY_ACTIVE_LEVEL GPIO_PIN_RESET   // 보통 버튼은 Pull-up + 눌림=LOW가 많음
+#define KEY_ACTIVE_LEVEL GPIO_PIN_RESET
 #endif
 
 // volatile uint32_t g_hotkey = 0;
@@ -18,21 +18,20 @@ typedef struct {
     uint16_t pin;
 } GpioRef_t;
 
-/* === 너 프로젝트 핀 이름 그대로 사용 === */
 static const GpioRef_t s_key_gpio[KEY_COUNT] = {
-    [KEY_DATA0]  = { KEY_DATA0_GPIO_Port,  KEY_DATA0_Pin  },
-    [KEY_DATA1]  = { KEY_DATA1_GPIO_Port,  KEY_DATA1_Pin  },
-    [KEY_DATA2]  = { KEY_DATA2_GPIO_Port,  KEY_DATA2_Pin  },
-    [KEY_DATA3]  = { KEY_DATA3_GPIO_Port,  KEY_DATA3_Pin  },
-    [KEY_DATA4]  = { KEY_DATA4_GPIO_Port,  KEY_DATA4_Pin  },
+    [KEY_DATA0]  = { KEY_DATA0_GPIO_Port,  KEY_DATA0_Pin  },    //MODE 스위치 버튼
+    [KEY_DATA1]  = { KEY_DATA1_GPIO_Port,  KEY_DATA1_Pin  },    //COMSET 스위치 버튼
+    [KEY_DATA2]  = { KEY_DATA2_GPIO_Port,  KEY_DATA2_Pin  },    //FNCSET 스위치 버튼
+    [KEY_DATA3]  = { KEY_DATA3_GPIO_Port,  KEY_DATA3_Pin  },    //MEMORY 스위치 버튼  
+    [KEY_DATA4]  = { KEY_DATA4_GPIO_Port,  KEY_DATA4_Pin  },    //HODE 스위치 버튼
     [KEY_LOCK]   = { LOCK_KEY_GPIO_Port,   LOCK_KEY_Pin   },
     [KEY_LOCAL]  = { LOCAL_KEY_GPIO_Port,  LOCAL_KEY_Pin  },
     [KEY_REMOTE] = { REMOTE_KEY_GPIO_Port, REMOTE_KEY_Pin },
 };
 
 /* Rotary */
-static const GpioRef_t s_encA = { EN_A_GPIO_Port, EN_A_Pin };
-static const GpioRef_t s_encB = { EN_B_GPIO_Port, EN_B_Pin };
+static const GpioRef_t s_encA = { EN_A_GPIO_Port, EN_A_Pin };   //엔코더 스위치
+static const GpioRef_t s_encB = { EN_B_GPIO_Port, EN_B_Pin };   //엔코더 스위치
 
 static KeyConfig_t s_cfg = {
     .debounce_ms      = 80,
