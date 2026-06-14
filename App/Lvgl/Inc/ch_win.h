@@ -17,7 +17,7 @@ void ch_panel_refresh(ui_strobe_t * ui);
 void CHPannel_close(ui_strobe_t * ui);
 void ch_apply_to_all(ui_strobe_t *ui, uint16_t src);
 void table_refresh_all(ui_strobe_t * ui);
-int calc_encoder_step(int diff);
+int calc_encoder_step(int diff, uint32_t dt);
 int  ch_get_focused_field(ui_strobe_t * ui);
 st_trig_con * ui_get_active_trig_con(ui_strobe_t *ui);
 char trig_mode_to_char(uint8_t m);

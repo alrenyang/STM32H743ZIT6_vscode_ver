@@ -24,6 +24,14 @@ lv_group_t * s_group = NULL;
 #define FOOTER_H 36
 #define GAP      6
 
+
+const char * const Def_Mode_str_tbl[] = {
+    "MODE: TRIGGER",
+    "MODE: SEQUENCE",
+    "MODE: RS232",
+    "MODE: ETHERNET"
+};
+
 /* forward declarations */
 
 static void hotkey_poll_cb(lv_timer_t * t);
@@ -159,6 +167,55 @@ extern volatile uint32_t g_hotkey;
 static void hotkey_poll_cb(lv_timer_t * t)
 {
     ui_strobe_t * ui = (ui_strobe_t *)lv_timer_get_user_data(t);
+    if(!ui) return;
+
+    bool is_hold_active = KeyInput_IsPressed(KEY_DATA4);
+
+    /* 슬라이드 스위치(LOCK) 상태 실시간 체크 */
+    if (is_hold_active) {
+        /* HOLD KEY 메세지 박스 생성 (없을 때만) */
+        if (ui->hold_msgbox == NULL) {
+            /* 1. 다른 모든 팝업 먼저 닫기 */
+            if(ui->CH_panel_mask) CHPannel_close(ui);
+            if(ui->MODE_mask)     Mode_window_close(ui);
+            if(ui->SETTING_mask)  Setting_window_close(ui);
+            if(ui->INT_mask)      Int_window_close(ui);
+            if(ui->MEM_mask)      Mem_window_close(ui);
+
+            /* 2. 메세지 박스 생성 및 스타일 설정 */
+            ui->hold_msgbox = lv_obj_create(lv_screen_active());
+            lv_obj_set_size(ui->hold_msgbox, 240, 120);
+            lv_obj_center(ui->hold_msgbox);
+            
+            lv_obj_set_style_bg_color(ui->hold_msgbox, lv_color_hex(0x2A1010), 0);
+            lv_obj_set_style_bg_opa(ui->hold_msgbox, LV_OPA_COVER, 0);
+            lv_obj_set_style_border_color(ui->hold_msgbox, lv_color_hex(0xFF0000), 0);
+            lv_obj_set_style_border_width(ui->hold_msgbox, 3, 0);
+            lv_obj_set_style_radius(ui->hold_msgbox, 15, 0);
+            lv_obj_set_style_shadow_width(ui->hold_msgbox, 30, 0);
+            lv_obj_set_style_shadow_color(ui->hold_msgbox, lv_color_hex(0x000000), 0);
+
+            lv_obj_t * lbl = lv_label_create(ui->hold_msgbox);
+            lv_label_set_text(lbl, "HOLD KEY");
+            lv_obj_set_style_text_color(lbl, lv_color_white(), 0);
+            lv_obj_set_style_text_font(lbl, &lv_font_montserrat_14, 0);
+            lv_obj_center(lbl);
+            
+            /* 3. 가장 앞으로 가져오기 */
+            lv_obj_move_foreground(ui->hold_msgbox);
+        }
+        
+        /* LOCK 상태면 들어온 모든 키 입력 무시 */
+        g_hotkey = 0;
+        return; 
+    } else {
+        /* LOCK 해제 시 메세지 박스 제거 */
+        if (ui->hold_msgbox != NULL) {
+            lv_obj_del(ui->hold_msgbox);
+            ui->hold_msgbox = NULL;
+        }
+    }
+
     uint32_t k = g_hotkey;
     if(!k) return;
     g_hotkey = 0;
@@ -210,6 +267,17 @@ static void hotkey_poll_cb(lv_timer_t * t)
             
             break;
 
+        case USE_KEY_LOCK:
+            // if(ui->CH_panel_mask) CHPannel_close(ui);
+            // if(ui->MODE_mask)     Mode_window_close(ui);
+            // if(ui->SETTING_mask)  Setting_window_close(ui);
+            // if(ui->INT_mask)      Int_window_close(ui);
+
+            // if(!ui->MEM_mask)     Mem_window_open(ui);
+            // else                  Mem_window_close(ui);
+            
+            break;
+
         case USE_KEY_UP:
             if(g_oper_mode == 1){ //시퀀스 모드 일떄 만.
                 //우선 모든 윈도우를 닫는다.
@@ -246,11 +314,6 @@ static void hotkey_poll_cb(lv_timer_t * t)
 
                 update_slot_label(ui, ui->lbl_slot_info);
             }
-
-            break;
-
-        case USE_KEY_LOCK:
-            break;
 
         default:
             /* 다른 키: 일괄 닫고 싶으면 여기서 처리 */
@@ -436,9 +499,13 @@ ui_strobe_t * widgets_create_strobe_screen(void)
     lv_obj_set_flex_flow(p_info, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(p_info, 8, 0);
 
-    lv_obj_t * info_title = lv_label_create(p_info);
-    lv_label_set_text(info_title, "STATUS");
-    lv_obj_set_style_text_color(info_title, C_TEAL_TX, 0);
+    /* STATUS 타이틀 제거 및 boot mem 라벨 추가 */
+    ui->lbl_boot_info = make_info_label(p_info, "BOOT mem: 0");
+    if(ui->lbl_boot_info) {
+        char b_buf[32];
+        lv_snprintf(b_buf, sizeof(b_buf), "BOOT mem: %u", g_user_default);
+        lv_label_set_text(ui->lbl_boot_info, b_buf);
+    }
 
     // ui->lbl_slot_info = make_info_label(p_info, "SLOT 1/8");
     char buf[16];
@@ -461,11 +528,11 @@ ui_strobe_t * widgets_create_strobe_screen(void)
 
     ui->int_str = lv_label_create(p_info);
     lv_label_set_text(ui->int_str, "start: 1");
-    lv_obj_set_style_text_color(ui->int_str, C_DIM, 0);
+    lv_obj_set_style_text_color(ui->int_str, C_TEAL_TX, 0);
 
     ui->int_end = lv_label_create(p_info);
     lv_label_set_text(ui->int_end, "end: 8");
-    lv_obj_set_style_text_color(ui->int_end, C_DIM, 0);
+    lv_obj_set_style_text_color(ui->int_end, C_TEAL_TX, 0);
 
     ui->header = lv_obj_create(ui->scr);
     lv_obj_remove_style_all(ui->header);
@@ -515,7 +582,7 @@ ui_strobe_t * widgets_create_strobe_screen(void)
     lv_obj_set_style_bg_opa(ui->footer, LV_OPA_COVER, 0);
     lv_obj_set_style_pad_all(ui->footer, 6, 0);
 
-    ui->btn_start = make_btn(ui->footer, "MODE", true);
+    ui->btn_start = make_btn(ui->footer, "MODE", false);
     lv_obj_set_size(ui->btn_start, 92, 25);
     lv_obj_set_pos(ui->btn_start, 6, 0);
     /* 클릭 이벤트 등록 */
@@ -571,6 +638,9 @@ ui_strobe_t * widgets_create_strobe_screen(void)
     // char buf[16];
     snprintf(buf, sizeof(buf), "MEM: %u", g_user_default);
     lv_label_set_text(ui->lbl_mem, buf);
+
+    int m = g_oper_mode;
+    lv_label_set_text(ui->lbl_mode, Def_Mode_str_tbl[m]);
 
     ui->hotkey_timer = lv_timer_create(hotkey_poll_cb, 1, ui);
 

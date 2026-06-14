@@ -231,6 +231,11 @@ void table_build(ui_strobe_t * ui, lv_obj_t * parent)
     lv_obj_set_flex_grow(ui->tbl_body, 1);
     lv_obj_set_style_bg_opa(ui->tbl_body, LV_OPA_TRANSP, 0);
     lv_obj_set_style_pad_row(ui->tbl_body, 4, 0);
+    
+    // 외곽선(Outline)이 잘리지 않도록 상하단 패딩 추가
+    lv_obj_set_style_pad_top(ui->tbl_body, 5, 0);
+    lv_obj_set_style_pad_bottom(ui->tbl_body, 5, 0);
+
     lv_obj_set_flex_flow(ui->tbl_body, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_scroll_dir(ui->tbl_body, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(ui->tbl_body, LV_SCROLLBAR_MODE_AUTO);
@@ -436,17 +441,41 @@ void CHPannel_close_btn_cb(lv_event_t * e)
     CHPannel_close(ui);
 }
 
+static bool s_ch_edit_initialized = false;
+
 void ch_edit_timer_cb(lv_timer_t * t)
 {
     ui_strobe_t * ui = (ui_strobe_t *)lv_timer_get_user_data(t);
     if(!ui || !ui->CH_panel_mask) return;
     if(!ui->ch_grp || !lv_group_get_editing(ui->ch_grp)) return;
 
-    int diff = (int)KeyInput_EncoderGetDiffAndClear();
+    /* 슬라이드 스위치(HOLD)가 켜져 있으면 편집 무시 */
+    if (KeyInput_IsPressed(KEY_DATA4)) return;
+
+    static int32_t last_total = 0;
+    static uint32_t last_ms = 0;
+    static bool local_init = false;
+
+    int32_t current_total = KeyInput_EncoderGetTotalCount();
+    uint32_t now = HAL_GetTick();
+    
+    if(!local_init || !s_ch_edit_initialized) {
+        last_total = current_total;
+        last_ms = now;
+        local_init = true;
+        s_ch_edit_initialized = true;
+        return;
+    }
+
+    int diff = (int)(current_total - last_total);
     if(diff == 0) return;
+    
+    uint32_t dt = now - last_ms;
+    last_ms = now;
+    last_total = current_total;
 
     int dir = (diff > 0) ? +1 : -1;
-    int step = calc_encoder_step(diff);
+    int step = calc_encoder_step(diff, dt);
 
     int field = ch_get_focused_field(ui);
     if(field < 0) return;
@@ -455,11 +484,7 @@ void ch_edit_timer_cb(lv_timer_t * t)
     if(r >= ui->ch_count) return;
 
     st_channel_con * ch = NULL;
-
-    if(g_oper_mode >= 4)
-    {
-        g_oper_mode = 0;
-    }
+    if(g_oper_mode >= 4) g_oper_mode = 0;
 
     if(g_oper_mode == 0){   //트리거 모드 일떄
         st_trig_con * conf = get_trigger_con();
@@ -468,7 +493,7 @@ void ch_edit_timer_cb(lv_timer_t * t)
         st_seq_con * conf = get_sequence_con();
         ch = &conf->page_con[ui->seq_page].ch_con[r];
     }else {
-        return; // RS232/Ethernet면 여기선 처리 안 함
+        return;
     }
     
     switch(field) {
@@ -495,10 +520,8 @@ void ch_edit_timer_cb(lv_timer_t * t)
 
     case 3: { /* TRG (0/1/2 <-> R/F/B) */
         char t2 = trig_mode_to_char(ch->trig_mode);
-
         if(dir > 0) t2 = (t2=='F')?'R':(t2=='R')?'B':'F';
         else        t2 = (t2=='F')?'B':(t2=='B')?'R':'F';
-
         ch->trig_mode = trig_char_to_mode(t2);
     } break;
     }
@@ -509,8 +532,6 @@ void ch_edit_timer_cb(lv_timer_t * t)
     for(uint16_t c=0; c<TBL_COLS; c++) {
         table_format_cell(ui, r, c);
     }
-
-    // lv_obj_invalidate(ui->tbl_body); /* 디버그/확실한 리프레시용 */
 }
 
 void ch_panel_refresh(ui_strobe_t * ui)
@@ -561,6 +582,7 @@ void CHPannel_close(ui_strobe_t * ui)
     if(!ui) return;
 
     if(ui->ch_timer) lv_timer_pause(ui->ch_timer);
+    s_ch_edit_initialized = false; // 에디트 모드 종료 시 초기화 플래그 리셋
 
     lv_indev_t * enc = lv_port_indev_get_encoder();
     lv_indev_t * kp  = lv_port_indev_get_keypad();
@@ -597,6 +619,18 @@ void CHPannel_close(ui_strobe_t * ui)
     if(g_oper_mode == 1)//시퀀스모드
     {
         eeprom_save_page(ui->seq_page);
+        // write fpga reg
+        for(int i=0; i<16; i++)
+        {
+            //mcu_write_channel_con(rTRIG_SEL00_P0 + page_num*0x40, &g_seq_con.page_con[page_num].ch_con[i]);
+            int page_num = ui->seq_page;
+            mcu_write16(rON_TIME00_P0 + page_num*0x40 + i*4, g_seq_con.page_con[page_num].ch_con[i].on);
+            mcu_write16(rDELAY_TIME00_P0 + page_num*0x40 + i*4, g_seq_con.page_con[page_num].ch_con[i].delay);
+            mcu_write16(rBLOCK_TIME00_P0 + page_num*0x40 + i*4, g_seq_con.page_con[page_num].ch_con[i].block);
+            mcu_write16(rTRIG_SEL00_P0 + page_num*0x40 + i*4, g_seq_con.page_con[page_num].ch_con[i].trig_mode);
+        }
+        // uart2_puts_16dn("fpga write on_time, page : ", page_num);
+
     }else if(g_oper_mode == 0) //트리거 모드
     {
         st_trig_con * conf = get_trigger_con();
@@ -669,26 +703,17 @@ int enc_abs(int x)
     return (x < 0) ? -x : x; 
 }
 
-int calc_encoder_step(int diff)
+int calc_encoder_step(int diff, uint32_t dt)
 {
-    int base = enc_abs(diff);
+    int base = (diff < 0) ? -diff : diff;
     if(base < 1) base = 1;
 
-    static uint32_t last_ms = 0;
-    uint32_t now = HAL_GetTick();
-    uint32_t dt  = (last_ms == 0) ? 9999u : (now - last_ms);
-    last_ms = now;
+    // 사용자 환경에서 dt가 3000ms 이상으로 관측되므로 5000ms(5초)를 임계값으로 사용합니다.
+    // 이전 클릭으로부터 5초 이내에 돌리면 100, 천천히(5초 이상) 돌리면 1로 작동합니다.
+    // (참고: 정지 상태에서 처음 돌릴 때는 dt가 매우 크므로 항상 1부터 시작합니다.)
+    int step = (dt < 6000) ? 100 : 1;
 
-    int step;
-    if      (dt <= 200)  step = 1000;
-    else if (dt <= 500)  step = 100;
-    else                 step = 1;
-
-    step *= base;
-
-    if(step > 5000) step = 5000;
-
-    return step;
+    return step * base;
 }
 
 int ch_get_focused_field(ui_strobe_t * ui)

@@ -138,6 +138,7 @@ bool KeyInput_IsPressed(KeyId_t id)
  * detent = 4 step 가정 (필요시 변경)
  */
 static volatile int16_t s_enc_diff;
+static volatile int32_t s_enc_total_count = 0; // Total cumulative count
 static uint8_t s_enc_prev = 0;
 static int16_t s_enc_acc  = 0;     // 내부 누적(4step 모아서 detent)
 
@@ -164,10 +165,12 @@ static void rotary_tick(void)
         if (s_enc_acc >= 4) {
             s_enc_acc = 0;
             s_enc_diff += 1;
+            s_enc_total_count += 1;
             q_push(KEYEV_ROT_CW, KEY_LOCK, +1);
         } else if (s_enc_acc <= -4) {
             s_enc_acc = 0;
             s_enc_diff -= 1;
+            s_enc_total_count -= 1;
             q_push(KEYEV_ROT_CCW, KEY_LOCK, -1);
         }
     }
@@ -187,6 +190,11 @@ int16_t KeyInput_EncoderGetDiffAndClear(void)
 
     if(!primask) __enable_irq();
     return d;
+}
+
+int32_t KeyInput_EncoderGetTotalCount(void)
+{
+    return s_enc_total_count;
 }
 
 bool KeyInput_EncoderIsPressed(void)

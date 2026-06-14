@@ -11,3 +11,5 @@ CMake
 ### update 2026/02/09
 
 
+repeat 모드 gui
+TCP IP 디버깅

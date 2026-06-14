@@ -221,7 +221,7 @@ void Mem_window_open(ui_strobe_t * ui)
     lv_obj_set_style_pad_column(row_boot, 2, 0);
 
     lv_obj_t * lbl_boot = lv_label_create(row_boot);
-    lv_label_set_text(lbl_boot, "BOOT Memory");
+    lv_label_set_text(lbl_boot, "BOOT mem");
     lv_obj_set_style_text_color(lbl_boot, lv_color_white(), 0);
     lv_obj_set_width(lbl_boot, 90);   // Save와 동일 폭
 
@@ -370,7 +370,7 @@ void mem_btn_event_cb(lv_event_t * e)
         lv_label_set_text(ui->lbl_mem, buf);
     }
 
-    ch_panel_refresh(ui);   //현재 load한 메모리 페이지에 맞춰 채널 설정값 갱신
+    table_refresh_all(ui);   //현재 load한 메모리 페이지에 맞춰 채널 설정값 갱신
 
     Mem_window_close(ui);
 }
@@ -483,12 +483,12 @@ void mem_btn_event_bootcb(lv_event_t * e)
     //     widgets_table_refresh(ui);
     // }
 
-    // /* MEM 라벨 갱신 */
-    // if(ui->lbl_mem) {
-    //     char buf[16];
-    //     snprintf(buf, sizeof(buf), "MEM: %u", n_vlue);
-    //     lv_label_set_text(ui->lbl_mem, buf);
-    // }
+    /* MEM 라벨 갱신 */
+    if(ui->lbl_mem) {
+        char buf[16];
+        snprintf(buf, sizeof(buf), "BOOT mem: %u", n_vlue);
+        lv_label_set_text(ui->lbl_boot_info, buf);
+    }
 
     eeprom_save_sys();  //baud rate, tcp/ip 저장, 등 변수 저장
 

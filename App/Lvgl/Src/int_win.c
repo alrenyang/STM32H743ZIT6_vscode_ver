@@ -501,6 +501,7 @@ void int_btn_event_cb(lv_event_t * e)
     }
 
     g_interlock = n_vlue;
+    g_trig_con.interlock = g_interlock;
     // Int_window_close(ui);
 }
 
@@ -528,3 +529,17 @@ void int_set_btn_text(lv_obj_t * btn, uint8_t v)
     lv_snprintf(buf, sizeof(buf), "%u", (unsigned)v);
     lv_label_set_text(lbl, buf);
 }
+
+// UI 추후에 변경해야함.
+//
+//
+//repeat 버튼 시 동작
+//  1    ->  2   ->  3   ->  4   ->  5   ->  6   ->  7   ->  8   (page SLOT 번호)
+// (0-5) |  (0-5) |  (0-5) |  (0-5) |  (0-5) |  (0-5) |  (0-5) | (repeat 0-5)
+//
+
+
+// 사용자가 먼저 [page]번호를 고르고, repeat 버튼을 눌러서 선택후에 
+
+// g_seq_con.repeat_page[page SLOT] = (0-5)(repeat 0-5)
+// eeprom_save_sys();

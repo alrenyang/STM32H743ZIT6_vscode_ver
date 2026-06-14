@@ -152,10 +152,12 @@ typedef struct {
     // lv_obj_t * tag_ip;   // IP tag container
     lv_obj_t * lbl_ip_info;
     lv_obj_t * lbl_slot_info;
+    lv_obj_t * lbl_boot_info;
 
     lv_obj_t * int_btn_pick[5];
     lv_obj_t * int_btn_start;
     lv_obj_t * int_btn_end;
+    // lv_obj_t * int_btn_repeat;  //repeat 버튼 추가
 
     uint8_t int_pick_target;   // 0=start, 1=end
     uint8_t int_start_value;   // 1/2/4/6/8
@@ -163,6 +165,8 @@ typedef struct {
 
     lv_obj_t * int_btn_selected;   // 마지막으로 선택된 INT 버튼
     uint8_t int_sel_idx;
+
+    lv_obj_t * hold_msgbox;
 
 } ui_strobe_t;
 

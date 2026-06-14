@@ -237,6 +237,8 @@ void mode_btn_event_cb(lv_event_t * e)
     if (m < 2) {
         g_oper_mode = (int)m;
         lv_label_set_text(ui->lbl_mode, mode_str_tbl[m]);
+        mcu_write16(rOPER_MODE, g_oper_mode);
+	    // eeprom_save_sys();
     }
 
     Mode_window_close(ui);

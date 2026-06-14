@@ -149,6 +149,15 @@ static void encoder_read(lv_indev_t * indev, lv_indev_data_t * data)
 {
     (void)indev;
 
+    /* 슬라이드 스위치(HOLD)가 켜져 있으면 엔코더 입력 무시 */
+    if (KeyInput_IsPressed(KEY_DATA4)) {
+        data->enc_diff = 0;
+        data->state = LV_INDEV_STATE_RELEASED;
+        /* 누적된 차이값만 비워줌 */
+        (void)KeyInput_EncoderGetDiffAndClear();
+        return;
+    }
+
     data->enc_diff = KeyInput_EncoderGetDiffAndClear();  // -1/0/+1 누적
     data->state = KeyInput_EncoderIsPressed() ? LV_INDEV_STATE_PRESSED
                                              : LV_INDEV_STATE_RELEASED;
@@ -164,6 +173,7 @@ static user_key_map map_keyid_to_user(KeyId_t id)
     case KEY_DATA1:   return USE_KEY_MODE;
     case KEY_DATA2:   return USE_KEY_MEM;
     case KEY_DATA3:   return USE_KEY_INTER;
+    case KEY_DATA4:   return USE_KEY_LOCK;
     case KEY_LOCK:   return USE_KEY_LOCK;
 
     default:          return 0;
