@@ -168,6 +168,18 @@ typedef struct {
 
     lv_obj_t * hold_msgbox;
 
+    /* ========================================= */
+    /* === [REPEAT window 추가 부분] 시작 === */
+    /* ========================================= */
+    lv_obj_t * repeat_mask;
+    lv_obj_t * repeat_panel;
+    lv_obj_t * repeat_btns[8]; // 8개 슬롯 버튼 저장용
+    lv_group_t * repeat_grp;
+    lv_group_t * repeat_grp_prev;
+    /* ========================================= */
+
+    lv_obj_t * lbl_repeat_info; // REPEAT 정보 라벨
+
 } ui_strobe_t;
 
 

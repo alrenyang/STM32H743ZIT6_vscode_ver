@@ -157,6 +157,10 @@ static void update_slot_label(ui_strobe_t * ui,lv_obj_t * lbl_slot_info)
                 SLOT_CNT);
 
     lv_label_set_text(lbl_slot_info, buf);
+
+    int repeat = g_seq_con.repeat_page[ui->seq_page];
+    lv_snprintf(buf, sizeof(buf), "REPEAT: %d", repeat);
+    lv_label_set_text(ui->lbl_repeat_info, buf);
 }
 
 
@@ -516,7 +520,8 @@ ui_strobe_t * widgets_create_strobe_screen(void)
 
     ui->lbl_slot_info = make_info_label(p_info, buf);
 
-    make_info_label(p_info, "REPEAT (5)");
+    // make_info_label(p_info, "REPEAT (5)");
+    ui->lbl_repeat_info = make_info_label(p_info, "RREPEAT: 0");
 
     char ip_str[32];
 
@@ -643,6 +648,13 @@ ui_strobe_t * widgets_create_strobe_screen(void)
     lv_label_set_text(ui->lbl_mode, Def_Mode_str_tbl[m]);
 
     ui->hotkey_timer = lv_timer_create(hotkey_poll_cb, 1, ui);
+
+    if(g_oper_mode == 1){//시퀜스 모드일 경우
+        int value = g_seq_con.repeat_page[ui->seq_page];
+        char buf[16];
+        snprintf(buf, sizeof(buf), "REPEAT:%ld", (long)value);
+        lv_label_set_text(ui->lbl_repeat_info, buf);
+    }
 
     return ui;
 }

@@ -234,6 +234,7 @@ int main(void)
   /* Create the thread(s) */
   /* definition and creation of MainTask */
   osThreadDef(MainTask, StartDefaultTask, osPriorityNormal, 0, 2048);
+  // osThreadDef(MainTask, StartDefaultTask, osPriorityNormal, 0, 4096);
   MainTaskHandle = osThreadCreate(osThread(MainTask), NULL);
 
   /* USER CODE BEGIN RTOS_THREADS */

@@ -55,7 +55,8 @@
 /* ETH_RX_BUFFER_SIZE parameter is defined in lwipopts.h */
 
 /* USER CODE BEGIN 1 */
-
+volatile uint32_t rx_count = 0; // 수신 카운트
+volatile uint32_t tx_count = 0; // 송신 카운트
 /* USER CODE END 1 */
 
 /* Private variables ---------------------------------------------------------*/
@@ -380,6 +381,81 @@ static void low_level_init(struct netif *netif)
  *       dropped because of memory failure (except for the TCP timers).
  */
 
+// static err_t low_level_output(struct netif *netif, struct pbuf *p)
+// {
+//   uint32_t i = 0U;
+//   struct pbuf *q = NULL;
+//   err_t errval = ERR_OK;
+//   ETH_BufferTypeDef Txbuffer[ETH_TX_DESC_CNT] = {0};
+
+//   memset(Txbuffer, 0 , ETH_TX_DESC_CNT*sizeof(ETH_BufferTypeDef));
+
+//   for(q = p; q != NULL; q = q->next)
+//   {
+//     if(i >= ETH_TX_DESC_CNT)
+//       return ERR_IF;
+
+//     Txbuffer[i].buffer = q->payload;
+//     Txbuffer[i].len = q->len;
+
+//     if(i>0)
+//     {
+//       Txbuffer[i-1].next = &Txbuffer[i];
+//     }
+
+//     if(q->next == NULL)
+//     {
+//       Txbuffer[i].next = NULL;
+//     }
+
+//     /* 32바이트 정렬을 고려한 안전한 캐시 클린 */
+//     uint32_t start_addr = (uint32_t)q->payload;
+//     uint32_t end_addr = start_addr + q->len;
+//     uint32_t aligned_start = start_addr & ~0x1F;           // 32바이트 정렬 시작점
+//     uint32_t aligned_size = ((end_addr + 31) & ~0x1F) - aligned_start; // 32바이트 정렬 크기
+
+//     SCB_CleanDCache_by_Addr((uint32_t*)aligned_start, aligned_size);
+
+//     i++;
+//   }
+
+//   TxConfig.Length = p->tot_len;
+//   TxConfig.TxBuffer = Txbuffer;
+//   TxConfig.pData = p;
+
+//   pbuf_ref(p);
+
+//   do
+//   {
+//     if(HAL_ETH_Transmit_IT(&heth, &TxConfig) == HAL_OK)
+//     {
+//       errval = ERR_OK;
+//     }
+//     else
+//     {
+
+//       if(HAL_ETH_GetError(&heth) & HAL_ETH_ERROR_BUSY)
+//       {
+//         /* Wait for descriptors to become available */
+//         osSemaphoreWait(TxPktSemaphore, ETHIF_TX_TIMEOUT);
+//         HAL_ETH_ReleaseTxPacket(&heth);
+//         errval = ERR_BUF;
+//       }
+//       else
+//       {
+//         /* Other error */
+//         pbuf_free(p);
+//         errval =  ERR_IF;
+//       }
+//     }
+//   }while(errval == ERR_BUF);
+
+
+//   tx_count++;
+
+//   return errval;
+// }
+
 static err_t low_level_output(struct netif *netif, struct pbuf *p)
 {
   uint32_t i = 0U;
@@ -387,25 +463,24 @@ static err_t low_level_output(struct netif *netif, struct pbuf *p)
   err_t errval = ERR_OK;
   ETH_BufferTypeDef Txbuffer[ETH_TX_DESC_CNT] = {0};
 
-  memset(Txbuffer, 0 , ETH_TX_DESC_CNT*sizeof(ETH_BufferTypeDef));
+  memset(Txbuffer, 0, ETH_TX_DESC_CNT * sizeof(ETH_BufferTypeDef));
 
   for(q = p; q != NULL; q = q->next)
   {
-    if(i >= ETH_TX_DESC_CNT)
-      return ERR_IF;
+    if(i >= ETH_TX_DESC_CNT) return ERR_IF;
 
     Txbuffer[i].buffer = q->payload;
     Txbuffer[i].len = q->len;
 
-    if(i>0)
-    {
-      Txbuffer[i-1].next = &Txbuffer[i];
-    }
+    if(i > 0) Txbuffer[i-1].next = &Txbuffer[i];
+    if(q->next == NULL) Txbuffer[i].next = NULL;
 
-    if(q->next == NULL)
-    {
-      Txbuffer[i].next = NULL;
-    }
+    /* 캐시 클린 필수 */
+    uint32_t start_addr = (uint32_t)q->payload;
+    uint32_t end_addr = start_addr + q->len;
+    uint32_t aligned_start = start_addr & ~0x1F;
+    uint32_t aligned_size = ((end_addr + 31) & ~0x1F) - aligned_start;
+    SCB_CleanDCache_by_Addr((uint32_t*)aligned_start, aligned_size);
 
     i++;
   }
@@ -416,34 +491,21 @@ static err_t low_level_output(struct netif *netif, struct pbuf *p)
 
   pbuf_ref(p);
 
-  do
+  /* 전송 시도 */
+  if(HAL_ETH_Transmit_IT(&heth, &TxConfig) == HAL_OK)
   {
-    if(HAL_ETH_Transmit_IT(&heth, &TxConfig) == HAL_OK)
-    {
+      tx_count++; // 전송 성공 카운트
       errval = ERR_OK;
-    }
-    else
-    {
-
-      if(HAL_ETH_GetError(&heth) & HAL_ETH_ERROR_BUSY)
-      {
-        /* Wait for descriptors to become available */
-        osSemaphoreWait(TxPktSemaphore, ETHIF_TX_TIMEOUT);
-        HAL_ETH_ReleaseTxPacket(&heth);
-        errval = ERR_BUF;
-      }
-      else
-      {
-        /* Other error */
-        pbuf_free(p);
-        errval =  ERR_IF;
-      }
-    }
-  }while(errval == ERR_BUF);
+  }
+  else
+  {
+      /* 에러 발생 시 처리 */
+      pbuf_free(p); // 참조 해제
+      errval = ERR_IF;
+  }
 
   return errval;
 }
-
 /**
  * @brief Should allocate a pbuf and transfer the bytes of the incoming
  * packet from the interface into the pbuf.
@@ -459,7 +521,16 @@ static struct pbuf * low_level_input(struct netif *netif)
   if(RxAllocStatus == RX_ALLOC_OK)
   {
     HAL_ETH_ReadData(&heth, (void **)&p);
+
+    if(p != NULL)
+    {
+      /* p->payload는 수신된 패킷의 시작 주소, p->len은 패킷 길이입니다 */
+      SCB_InvalidateDCache_by_Addr((uint32_t*)p->payload, p->len);
+    }
+
   }
+
+  rx_count++;
 
   return p;
 }
@@ -480,19 +551,33 @@ static void ethernetif_input(void const * argument)
 
   for( ;; )
   {
-    if (osSemaphoreWait(RxPktSemaphore, TIME_WAITING_FOR_INPUT) == osOK)
+    if (osSemaphoreWait(RxPktSemaphore, osWaitForever) == osOK) // 타임아웃을 osWaitForever로 변경 추천
     {
       do
       {
         p = low_level_input( netif );
         if (p != NULL)
         {
-          if (netif->input( p, netif) != ERR_OK )
+          /* 캐시 무효화: CPU 캐시를 비워 DMA가 쓴 데이터를 확실히 읽음 */
+          SCB_InvalidateDCache_by_Addr((uint32_t*)p->payload, p->len);
+
+          /* 패킷을 스택으로 단 한 번만 전달 */
+          if (netif->input(p, netif) != ERR_OK)
           {
-            pbuf_free(p);
+             // 여기서 에러 코드를 확인하면 됩니다
+             err_t err = netif->input(p, netif);
+              if (err != ERR_OK) {
+                  // 여기에 브레이크 포인트를 걸고 err 값을 확인하세요.
+                  // -1 (ERR_MEM): 메모리 부족
+                  // -2 (ERR_BUF): 버퍼 에러
+                  // -6 (ERR_CLSD): 연결 종료 등
+                  printf("Packet dropped with err: %d\n", err);
+              }
+             pbuf_free(p);
           }
+          // 패킷 처리가 성공했다면 LwIP 스택이 알아서 pbuf를 해제함
         }
-      } while(p!=NULL);
+      } while(p != NULL);
     }
   }
 }
@@ -810,64 +895,125 @@ void ethernet_link_thread(void const * argument)
 /* USER CODE BEGIN ETH link init */
 
 /* USER CODE END ETH link init */
-
+/* ethernet_link_thread 수정된 루프 */
   for(;;)
   {
-  PHYLinkState = LAN8742_GetLinkState(&LAN8742);
+    PHYLinkState = LAN8742_GetLinkState(&LAN8742);
 
-  if(netif_is_link_up(netif) && (PHYLinkState <= LAN8742_STATUS_LINK_DOWN))
-  {
-    HAL_ETH_Stop_IT(&heth);
-    netif_set_down(netif);
-    netif_set_link_down(netif);
-  }
-  else if(!netif_is_link_up(netif) && (PHYLinkState > LAN8742_STATUS_LINK_DOWN))
-  {
-    switch (PHYLinkState)
+    /* [핵심 수정] 링크가 업 상태라면 강제로 netif를 UP 시킵니다 */
+    if (PHYLinkState > LAN8742_STATUS_LINK_DOWN) 
     {
-    case LAN8742_STATUS_100MBITS_FULLDUPLEX:
-      duplex = ETH_FULLDUPLEX_MODE;
-      speed = ETH_SPEED_100M;
-      linkchanged = 1;
-      break;
-    case LAN8742_STATUS_100MBITS_HALFDUPLEX:
-      duplex = ETH_HALFDUPLEX_MODE;
-      speed = ETH_SPEED_100M;
-      linkchanged = 1;
-      break;
-    case LAN8742_STATUS_10MBITS_FULLDUPLEX:
-      duplex = ETH_FULLDUPLEX_MODE;
-      speed = ETH_SPEED_10M;
-      linkchanged = 1;
-      break;
-    case LAN8742_STATUS_10MBITS_HALFDUPLEX:
-      duplex = ETH_HALFDUPLEX_MODE;
-      speed = ETH_SPEED_10M;
-      linkchanged = 1;
-      break;
-    default:
-      break;
+        // if (!netif_is_link_up(netif)) 
+        // {
+            // 1. MAC 설정 적용
+            HAL_ETH_GetMACConfig(&heth, &MACConf);
+            // (속도/듀플렉스 값 설정 생략)
+            HAL_ETH_SetMACConfig(&heth, &MACConf);
+            
+            // 2. 하드웨어 시작
+            HAL_ETH_Start_IT(&heth);
+            
+            // 3. [중요] LwIP 스택에 인터페이스가 준비되었음을 명시
+            netif_set_up(netif);
+            netif_set_link_up(netif);
+        // }
     }
-
-    if(linkchanged)
+    else /* 링크가 끊겼을 때 */
     {
-      /* Get MAC Config MAC */
-      HAL_ETH_GetMACConfig(&heth, &MACConf);
-      MACConf.DuplexMode = duplex;
-      MACConf.Speed = speed;
-      HAL_ETH_SetMACConfig(&heth, &MACConf);
-      HAL_ETH_Start_IT(&heth);
-      netif_set_up(netif);
-      netif_set_link_up(netif);
+        HAL_ETH_Stop_IT(&heth);
+        netif_set_down(netif);
+        netif_set_link_down(netif);
     }
-  }
-
-/* USER CODE BEGIN ETH link Thread core code for User BSP */
-
-/* USER CODE END ETH link Thread core code for User BSP */
 
     osDelay(100);
   }
+//   for(;;)
+//   {
+//   PHYLinkState = LAN8742_GetLinkState(&LAN8742);
+
+//   if(netif_is_link_up(netif) && (PHYLinkState <= LAN8742_STATUS_LINK_DOWN))
+//   {
+//     HAL_ETH_Stop_IT(&heth);
+//     netif_set_down(netif);
+//     netif_set_link_down(netif);
+//   }
+//   // else if(!netif_is_link_up(netif) && (PHYLinkState > LAN8742_STATUS_LINK_DOWN))
+//   else if (PHYLinkState > LAN8742_STATUS_LINK_DOWN)
+//   {
+//     if (!netif_is_link_up(netif)) 
+//     {
+//       if (PHYLinkState == LAN8742_STATUS_100MBITS_FULLDUPLEX) // 값 2
+//       {
+//           duplex = ETH_FULLDUPLEX_MODE;
+//           speed = ETH_SPEED_100M;
+//           linkchanged = 1;
+//       }
+//       else if (PHYLinkState == LAN8742_STATUS_100MBITS_HALFDUPLEX) // 값 3
+//       {
+//           duplex = ETH_HALFDUPLEX_MODE;
+//           speed = ETH_SPEED_100M;
+//           linkchanged = 1;
+//       }
+//       else if (PHYLinkState == LAN8742_STATUS_10MBITS_FULLDUPLEX) // 값 4
+//       {
+//           duplex = ETH_FULLDUPLEX_MODE;
+//           speed = ETH_SPEED_10M;
+//           linkchanged = 1;
+//       }
+//       else if (PHYLinkState == LAN8742_STATUS_10MBITS_HALFDUPLEX) // 값 5
+//       {
+//           duplex = ETH_HALFDUPLEX_MODE;
+//           speed = ETH_SPEED_10M;
+//           linkchanged = 1;
+//       }
+//       // switch (PHYLinkState)
+//       // {
+//       // // case LAN8742_STATUS_100MBITS_FULLDUPLEX:
+//       // case 2:
+//       //   duplex = ETH_FULLDUPLEX_MODE;
+//       //   speed = ETH_SPEED_100M;
+//       //   linkchanged = 1;
+//       //   break;
+//       // // case LAN8742_STATUS_100MBITS_HALFDUPLEX:
+//       // case 1:
+//       //   duplex = ETH_HALFDUPLEX_MODE;
+//       //   speed = ETH_SPEED_100M;
+//       //   linkchanged = 1;
+//       //   break;
+//       // case LAN8742_STATUS_10MBITS_FULLDUPLEX:
+//       //   duplex = ETH_FULLDUPLEX_MODE;
+//       //   speed = ETH_SPEED_10M;
+//       //   linkchanged = 1;
+//       //   break;
+//       // case LAN8742_STATUS_10MBITS_HALFDUPLEX:
+//       //   duplex = ETH_HALFDUPLEX_MODE;
+//       //   speed = ETH_SPEED_10M;
+//       //   linkchanged = 1;
+//       //   break;
+//       // default:
+//       //   break;
+//       // }
+//     }
+
+//     if(linkchanged)
+//     {
+//       /* Get MAC Config MAC */
+//       HAL_ETH_GetMACConfig(&heth, &MACConf);
+//       MACConf.DuplexMode = duplex;
+//       MACConf.Speed = speed;
+//       HAL_ETH_SetMACConfig(&heth, &MACConf);
+//       HAL_ETH_Start_IT(&heth);
+//       netif_set_up(netif);
+//       netif_set_link_up(netif);
+//     }
+//   }
+
+// /* USER CODE BEGIN ETH link Thread core code for User BSP */
+
+// /* USER CODE END ETH link Thread core code for User BSP */
+
+//     osDelay(100);
+//   }
 }
 
 void HAL_ETH_RxAllocateCallback(uint8_t **buff)
