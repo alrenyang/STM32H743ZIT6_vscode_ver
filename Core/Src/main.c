@@ -103,7 +103,7 @@ void StartDefaultTask(void const * argument);
 
 /* USER CODE BEGIN PFP */
 uint8_t gete_way_ip[4] = {192,168,0,1};	//user set up
-uint8_t user_ip[4] = {192,168,0,50};
+uint8_t user_ip[4] = {192,168,0,55};
 uint16_t Port_No = 5001;
 uint32_t g_rs232_baud = 115200;
 
@@ -141,8 +141,7 @@ int main(void)
 
   /* MPU Configuration--------------------------------------------------------*/
 
-  MPU_Config(); 
-
+  MPU_Config();
   /* Enable the CPU Cache */
 
   /* Enable I-Cache---------------------------------------------------------*/
@@ -1017,7 +1016,11 @@ void MPU_Config(void)
   MPU_InitStruct.SubRegionDisable = 0x0;
   MPU_InitStruct.TypeExtField = MPU_TEX_LEVEL1;
   MPU_InitStruct.AccessPermission = MPU_REGION_FULL_ACCESS;
+  MPU_InitStruct.DisableExec = MPU_INSTRUCTION_ACCESS_ENABLE;
   MPU_InitStruct.IsShareable = MPU_ACCESS_NOT_SHAREABLE;
+
+  MPU_InitStruct.IsCacheable = MPU_ACCESS_NOT_CACHEABLE;
+  MPU_InitStruct.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;
 
   HAL_MPU_ConfigRegion(&MPU_InitStruct);
 
@@ -1027,9 +1030,12 @@ void MPU_Config(void)
   MPU_InitStruct.BaseAddress = 0x30040000;
   // MPU_InitStruct.Size = MPU_REGION_SIZE_512B;
   MPU_InitStruct.Size = MPU_REGION_SIZE_32KB;
-  MPU_InitStruct.TypeExtField = MPU_TEX_LEVEL0;
-  MPU_InitStruct.IsShareable = MPU_ACCESS_SHAREABLE;
-  MPU_InitStruct.IsBufferable = MPU_ACCESS_BUFFERABLE;
+  MPU_InitStruct.TypeExtField = MPU_TEX_LEVEL1;
+  MPU_InitStruct.AccessPermission = MPU_REGION_FULL_ACCESS; // 접근 권한 추가
+  MPU_InitStruct.IsShareable = MPU_ACCESS_NOT_SHAREABLE;
+  
+  MPU_InitStruct.IsCacheable = MPU_ACCESS_NOT_CACHEABLE;
+  MPU_InitStruct.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;
 
   HAL_MPU_ConfigRegion(&MPU_InitStruct);
 

@@ -12,6 +12,8 @@
 #endif
 
 // volatile uint32_t g_hotkey = 0;
+static uint32_t s_last_enc_event_ms = 0; // 마지막으로 이벤트가 발생한 시간
+volatile uint32_t s_enc_dt = 0;          // 외부에서 읽어갈 dt 값
 
 typedef struct {
     GPIO_TypeDef *port;
@@ -162,19 +164,26 @@ static void rotary_tick(void)
         s_enc_acc += step;
 
         // detent=4step
-        if (s_enc_acc >= 4) {
-            s_enc_acc = 0;
-            s_enc_diff += 1;
-            s_enc_total_count += 1;
-            q_push(KEYEV_ROT_CW, KEY_LOCK, +1);
-        } else if (s_enc_acc <= -4) {
-            s_enc_acc = 0;
-            s_enc_diff -= 1;
-            s_enc_total_count -= 1;
-            q_push(KEYEV_ROT_CCW, KEY_LOCK, -1);
+        if (s_enc_acc >= 4 || s_enc_acc <= -4) {
+            // --- [추가] 가속도 측정을 위한 시간 계산 ---
+            uint32_t now = HAL_GetTick();
+            s_enc_dt = now - s_last_enc_event_ms;
+            s_last_enc_event_ms = now;
+            // ------------------------------------------
+
+            if (s_enc_acc >= 4) {
+                s_enc_acc = 0;
+                s_enc_diff += 1;
+                s_enc_total_count += 1;
+                q_push(KEYEV_ROT_CW, KEY_LOCK, +1);
+            } else { // s_enc_acc <= -4
+                s_enc_acc = 0;
+                s_enc_diff -= 1;
+                s_enc_total_count -= 1;
+                q_push(KEYEV_ROT_CCW, KEY_LOCK, -1);
+            }
         }
     }
-
     s_enc_prev = cur;
 }
 
@@ -231,4 +240,23 @@ void KeyInput_Tick(uint32_t now_ms)
         push_tick_one((KeyId_t)i, now_ms);
     }
     rotary_tick();
+}
+
+/* key_input.c 하단에 추가 */
+void KeyInput_EncoderReset(void)
+{
+    // 인터럽트 안전을 위해 임계 영역 처리
+    uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+
+    s_enc_total_count = 0; // 전체 누적값 리셋
+    s_enc_diff = 0;        // 차분값 리셋
+    s_enc_acc = 0;         // 내부 4step 누적값 리셋
+    
+    if(!primask) __enable_irq();
+}
+
+uint32_t KeyInput_EncoderGetLastDt(void)
+{
+    return s_enc_dt;
 }

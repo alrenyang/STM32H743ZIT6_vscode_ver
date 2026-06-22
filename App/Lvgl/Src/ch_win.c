@@ -3,6 +3,29 @@
 
 // void ch_panel_refresh(ui_strobe_t * ui);
 
+// 보조 함수 (clamp가 정의되어 있지 않다면 추가하세요)
+int clamp(int val, int min, int max)
+{
+    if(val < min) return max;
+    if(val > max) return min;
+    return val;
+}
+
+int calc_encoder_step(int diff, uint32_t dt)
+{
+    int base = (diff < 0) ? -diff : diff;
+    if(base < 1) base = 1;
+
+    // 30,000µs = 30ms (매우 빨리 돌릴 때)
+    // 100,000µs = 100ms (적당히 빨리 돌릴 때)
+    int step = 1;
+    if (dt <= 3000)      step = 100;
+    else if (dt <= 8500) step = 1;
+    // else                   step = 1;
+
+    return step * base;
+}
+
 void CH_open(ui_strobe_t * ui)
 {
     if(!ui) return;
@@ -406,11 +429,20 @@ void ch_item_event_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
     if(!ui || !ui->ch_grp) return;
 
-    if(code == LV_EVENT_CLICKED) {
-        bool ed = lv_group_get_editing(ui->ch_grp);
-        lv_group_set_editing(ui->ch_grp, !ed);
-        return;
+    if(code == LV_EVENT_CLICKED || code == LV_KEY_ENTER) {
+    // 1. 이미 편집 중인지 확인
+    bool is_editing = lv_group_get_editing(ui->ch_grp);
+    
+    if (!is_editing) {
+        // 2. 편집 모드가 아니었다면, 진입하면서 엔코더 카운트 리셋 (간섭 방지)
+        KeyInput_EncoderReset();
+        lv_group_set_editing(ui->ch_grp, true);
+    } else {
+        // 3. 편집 중이었다면, 다시 누를 때만 편집 모드 해제
+        lv_group_set_editing(ui->ch_grp, false);
     }
+    return;
+}
 
     if(code == LV_EVENT_KEY) {
         uint32_t key = lv_event_get_key(e);
@@ -452,28 +484,13 @@ void ch_edit_timer_cb(lv_timer_t * t)
     /* 슬라이드 스위치(HOLD)가 켜져 있으면 편집 무시 */
     if (KeyInput_IsPressed(KEY_DATA4)) return;
 
-    static int32_t last_total = 0;
-    static uint32_t last_ms = 0;
-    static bool local_init = false;
-
-    int32_t current_total = KeyInput_EncoderGetTotalCount();
-    uint32_t now = HAL_GetTick();
+    // 1. 엔코더 상태 가져오기
+    uint32_t dt = KeyInput_EncoderGetLastDt();      // 밀리초(ms) 단위
+    int diff = (int)KeyInput_EncoderGetDiffAndClear(); // 한 주기 동안의 변화량만 가져옴
     
-    if(!local_init || !s_ch_edit_initialized) {
-        last_total = current_total;
-        last_ms = now;
-        local_init = true;
-        s_ch_edit_initialized = true;
-        return;
-    }
+    if(diff == 0) return; // 변화가 없으면 연산하지 않음
 
-    int diff = (int)(current_total - last_total);
-    if(diff == 0) return;
-    
-    uint32_t dt = now - last_ms;
-    last_ms = now;
-    last_total = current_total;
-
+    // 2. 방향 및 스텝 계산
     int dir = (diff > 0) ? +1 : -1;
     int step = calc_encoder_step(diff, dt);
 
@@ -481,44 +498,23 @@ void ch_edit_timer_cb(lv_timer_t * t)
     if(field < 0) return;
 
     uint16_t r = ui->sel_row;
-    if(r >= ui->ch_count) return;
-
+    
+    // 3. 모드별 채널 데이터 접근
     st_channel_con * ch = NULL;
-    if(g_oper_mode >= 4) g_oper_mode = 0;
-
-    if(g_oper_mode == 0){   //트리거 모드 일떄
+    if(g_oper_mode == 0){   // 트리거 모드
         st_trig_con * conf = get_trigger_con();
         ch = &conf->ch_con[r];
-    }else if(g_oper_mode == 1){   //시퀀스 모드 일떄
+    } else if(g_oper_mode == 1){   // 시퀀스 모드
         st_seq_con * conf = get_sequence_con();
         ch = &conf->page_con[ui->seq_page].ch_con[r];
-    }else {
-        return;
-    }
+    } else return;
     
+    // 4. 값 변경 로직
     switch(field) {
-    case 0: { /* ON */
-        int v = (int)ch->on + dir * step;
-        if(v < (int)ON_MIN) v = (int)ON_MAX;
-        else if(v > (int)ON_MAX) v = (int)ON_MIN;
-        ch->on = (uint16_t)v;
-    } break;
-
-    case 1: { /* DELAY */
-        int v = (int)ch->delay + dir * step;
-        if(v < (int)DELAY_MIN) v = (int)DELAY_MAX;
-        else if(v > (int)DELAY_MAX) v = (int)DELAY_MIN;
-        ch->delay = (uint16_t)v;
-    } break;
-
-    case 2: { /* BLOCK */
-        int v = (int)ch->block + dir * step;
-        if(v < (int)BLOCK_MIN) v = (int)BLOCK_MAX;
-        else if(v > (int)BLOCK_MAX) v = (int)BLOCK_MIN;
-        ch->block = (uint16_t)v;
-    } break;
-
-    case 3: { /* TRG (0/1/2 <-> R/F/B) */
+    case 0: ch->on = (uint16_t)clamp(ch->on + dir * step, ON_MIN, ON_MAX); break;
+    case 1: ch->delay = (uint16_t)clamp(ch->delay + dir * step, DELAY_MIN, DELAY_MAX); break;
+    case 2: ch->block = (uint16_t)clamp(ch->block + dir * step, BLOCK_MIN, BLOCK_MAX); break;
+    case 3: { /* TRG 모드 변경 */
         char t2 = trig_mode_to_char(ch->trig_mode);
         if(dir > 0) t2 = (t2=='F')?'R':(t2=='R')?'B':'F';
         else        t2 = (t2=='F')?'B':(t2=='B')?'R':'F';
@@ -527,12 +523,10 @@ void ch_edit_timer_cb(lv_timer_t * t)
     }
 
     ch_panel_refresh(ui);
-
-    /* 선택 row만 갱신 */
-    for(uint16_t c=0; c<TBL_COLS; c++) {
-        table_format_cell(ui, r, c);
-    }
+    for(uint16_t c=0; c<TBL_COLS; c++) table_format_cell(ui, r, c);
 }
+
+
 
 void ch_panel_refresh(ui_strobe_t * ui)
 {
@@ -703,18 +697,7 @@ int enc_abs(int x)
     return (x < 0) ? -x : x; 
 }
 
-int calc_encoder_step(int diff, uint32_t dt)
-{
-    int base = (diff < 0) ? -diff : diff;
-    if(base < 1) base = 1;
 
-    // 사용자 환경에서 dt가 3000ms 이상으로 관측되므로 5000ms(5초)를 임계값으로 사용합니다.
-    // 이전 클릭으로부터 5초 이내에 돌리면 100, 천천히(5초 이상) 돌리면 1로 작동합니다.
-    // (참고: 정지 상태에서 처음 돌릴 때는 dt가 매우 크므로 항상 1부터 시작합니다.)
-    int step = (dt < 6000) ? 100 : 1;
-
-    return step * base;
-}
 
 int ch_get_focused_field(ui_strobe_t * ui)
 {

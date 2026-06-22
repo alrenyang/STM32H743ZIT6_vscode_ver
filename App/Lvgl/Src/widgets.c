@@ -656,6 +656,16 @@ ui_strobe_t * widgets_create_strobe_screen(void)
         lv_label_set_text(ui->lbl_repeat_info, buf);
     }
 
+    //초기 값 정보 업데이트
+    uint8_t value = g_seq_con.start_page;
+    lv_snprintf(buf, sizeof(buf), "START:%u", (unsigned)value);
+    lv_label_set_text(ui->int_str, buf);
+
+    value = g_seq_con.end_page;
+    lv_snprintf(buf, sizeof(buf), "END:%u", (unsigned)value);
+    lv_label_set_text(ui->int_end, buf);
+
+
     return ui;
 }
 

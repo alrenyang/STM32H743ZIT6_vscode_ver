@@ -57,6 +57,8 @@ bool  KeyInput_IsPressed(KeyId_t id);
 int16_t KeyInput_EncoderGetDiffAndClear(void);   // 누적 diff 반환 후 0으로
 int32_t KeyInput_EncoderGetTotalCount(void);     // 전체 누적 카운트 (Clear 안함)
 bool    KeyInput_EncoderIsPressed(void);         // LOCK_KEY 안정 상태(눌림) 반환
+void KeyInput_EncoderReset(void);
+uint32_t KeyInput_EncoderGetLastDt(void);
 
 #ifdef __cplusplus
 }

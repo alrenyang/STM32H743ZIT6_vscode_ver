@@ -181,6 +181,10 @@ void HAL_ETH_RxCpltCallback(ETH_HandleTypeDef *handlerEth)
   */
 void HAL_ETH_TxCpltCallback(ETH_HandleTypeDef *handlerEth)
 {
+  if (TxConfig.pData != NULL) {
+      pbuf_free((struct pbuf *)TxConfig.pData);
+      TxConfig.pData = NULL;
+  }
   osSemaphoreRelease(TxPktSemaphore);
 }
 /**
@@ -233,14 +237,15 @@ static void low_level_init(struct netif *netif)
   heth.Init.RxBuffLen = 1536;
 
   /* USER CODE BEGIN MACADDRESS */
-
   /* USER CODE END MACADDRESS */
 
   hal_eth_init_status = HAL_ETH_Init(&heth);
 
   memset(&TxConfig, 0 , sizeof(ETH_TxPacketConfig));
-  TxConfig.Attributes = ETH_TX_PACKETS_FEATURES_CSUM | ETH_TX_PACKETS_FEATURES_CRCPAD;
-  TxConfig.ChecksumCtrl = ETH_CHECKSUM_IPHDR_PAYLOAD_INSERT_PHDR_CALC;
+  // TxConfig.Attributes = ETH_TX_PACKETS_FEATURES_CSUM | ETH_TX_PACKETS_FEATURES_CRCPAD;
+  TxConfig.Attributes =   ETH_TX_PACKETS_FEATURES_CRCPAD;
+  // TxConfig.ChecksumCtrl = ETH_CHECKSUM_IPHDR_PAYLOAD_INSERT_PHDR_CALC;
+  TxConfig.ChecksumCtrl = ETH_CHECKSUM_DISABLE;
   TxConfig.CRCPadCtrl = ETH_CRC_PAD_INSERT;
 
   /* End ETH HAL Init */
@@ -285,7 +290,8 @@ static void low_level_init(struct netif *netif)
 
   /* create the task that handles the ETH_MAC */
 /* USER CODE BEGIN OS_THREAD_DEF_CREATE_CMSIS_RTOS_V1 */
-  osThreadDef(EthIf, ethernetif_input, osPriorityRealtime, 0, INTERFACE_THREAD_STACK_SIZE);
+  // osThreadDef(EthIf, ethernetif_input, osPriorityRealtime, 0, INTERFACE_THREAD_STACK_SIZE);
+  osThreadDef(EthIf, ethernetif_input, osPriorityHigh, 0, INTERFACE_THREAD_STACK_SIZE); //
   osThreadCreate (osThread(EthIf), netif);
 /* USER CODE END OS_THREAD_DEF_CREATE_CMSIS_RTOS_V1 */
 
@@ -562,18 +568,11 @@ static void ethernetif_input(void const * argument)
           SCB_InvalidateDCache_by_Addr((uint32_t*)p->payload, p->len);
 
           /* 패킷을 스택으로 단 한 번만 전달 */
-          if (netif->input(p, netif) != ERR_OK)
+          err_t err = netif->input(p, netif);
+          if (err != ERR_OK)
           {
-             // 여기서 에러 코드를 확인하면 됩니다
-             err_t err = netif->input(p, netif);
-              if (err != ERR_OK) {
-                  // 여기에 브레이크 포인트를 걸고 err 값을 확인하세요.
-                  // -1 (ERR_MEM): 메모리 부족
-                  // -2 (ERR_BUF): 버퍼 에러
-                  // -6 (ERR_CLSD): 연결 종료 등
-                  printf("Packet dropped with err: %d\n", err);
-              }
-             pbuf_free(p);
+              printf("Packet dropped with err: %d\n", err);
+              pbuf_free(p); // 처리 실패 시 1회만 깔끔하게 해제
           }
           // 패킷 처리가 성공했다면 LwIP 스택이 알아서 pbuf를 해제함
         }
