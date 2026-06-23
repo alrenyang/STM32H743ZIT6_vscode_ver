@@ -1,6 +1,8 @@
 #include "int_win.h"
 #include <stdint.h>
 
+static void repeat_slot_btn_event_cb(lv_event_t * e);
+
 static const uint8_t s_int_tbl[5] = {1,2,4,6,8};
 
 static int int_val_to_idx(uint8_t v)
@@ -178,7 +180,6 @@ void Int_window_open(ui_strobe_t * ui)
     if(ui->INT_mask) return;
 
     lv_obj_t * scr = lv_screen_active();
-    // lv_obj_t * scr = lv_layer_top();
 
     /* ================= Mask ================= */
     ui->INT_mask = lv_obj_create(scr);
@@ -191,7 +192,6 @@ void Int_window_open(ui_strobe_t * ui)
     lv_obj_add_event_cb(ui->INT_mask, Int_mask_event_cb, LV_EVENT_CLICKED, ui);
 
     ui_styles_init_set_btn();
-    /* ★ 중요: 스크롤로 엔코더 회전이 소비되는 것 방지 */
     lv_obj_clear_flag(ui->INT_mask, LV_OBJ_FLAG_SCROLLABLE);
 
     /* ================= Panel ================= */
@@ -211,16 +211,14 @@ void Int_window_open(ui_strobe_t * ui)
     lv_obj_set_style_pad_all(ui->INT_panel, 12, 0);
     lv_obj_set_style_pad_row(ui->INT_panel, 8, 0);
 
-    /* panel은 세로 흐름: title / grid / close */
     lv_obj_set_flex_flow(ui->INT_panel, LV_FLEX_FLOW_COLUMN);
     lv_obj_clear_flag(ui->INT_panel, LV_OBJ_FLAG_EVENT_BUBBLE);
     lv_obj_clear_flag(ui->INT_panel, LV_OBJ_FLAG_SCROLLABLE);
-
     lv_obj_set_flex_align(ui->INT_panel, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
     /* ================= Title ================= */
     lv_obj_t * title = lv_label_create(ui->INT_panel);
-    lv_label_set_text(title, "INTER");
+    lv_label_set_text(title, "INTER & REPEAT"); // 기능이 통합되었으므로 타이틀 변경
     lv_obj_set_style_text_color(title, lv_color_white(), 0);
     lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
 
@@ -238,25 +236,25 @@ void Int_window_open(ui_strobe_t * ui)
     lv_obj_set_style_pad_all(content, 0, 0);
     lv_obj_clear_flag(content, LV_OBJ_FLAG_SCROLLABLE);
 
-    /* ================= Row: Buttons (one horizontal line) ================= */
+    /* ================= Row 1: Interlock Buttons ================= */
     lv_obj_t * row_btns = lv_obj_create(content);
     lv_obj_remove_style_all(row_btns);
     lv_obj_set_width(row_btns, LV_PCT(100));
-    lv_obj_set_height(row_btns, 28); // 높이를 34에서 28로 조금 더 줄임
+    lv_obj_set_height(row_btns, 28); 
     lv_obj_set_style_bg_opa(row_btns, LV_OPA_TRANSP, 0);
 
     lv_obj_set_layout(row_btns, LV_LAYOUT_FLEX);
     lv_obj_set_flex_flow(row_btns, LV_FLEX_FLOW_ROW);
-    
-    // 정렬 방식: 좁은 공간에 모으기 위해 FLEX_ALIGN_START 사용
     lv_obj_set_flex_align(row_btns, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    
-    // 버튼 사이 간격을 8에서 4로 줄여서 훨씬 더 촘촘하게 배치
     lv_obj_set_style_pad_column(row_btns, 4, 0); 
 
-    /* 1, 2, 4, 8, 16 단일 순환 버튼 */
+    /* --- [추가됨] PAGE 라벨 생성 --- */
+    lv_obj_t * lbl_page = lv_label_create(row_btns);
+    lv_label_set_text(lbl_page, "PAGE"); // "PAGE"로 대문자 표기 시 START/END와 통일감이 좋습니다.
+    lv_obj_set_style_text_color(lbl_page, lv_color_white(), 0);
+    lv_obj_set_style_text_font(lbl_page, &lv_font_montserrat_12, 0); // START/END 라벨과 폰트 크기 맞춤
+
     lv_obj_t * btn_interlock = mode_make_btn(row_btns, "1");
-    // 버튼 크기를 기존 60x30에서 45x25로 축소
     lv_obj_set_size(btn_interlock, 45, 25); 
     lv_obj_add_style(btn_interlock, &g_st_set_btn, 0);
     lv_obj_add_style(btn_interlock, &g_st_set_btn_focus, LV_STATE_FOCUSED);
@@ -269,16 +267,7 @@ void Int_window_open(ui_strobe_t * ui)
     int_set_btn_text(btn_interlock, ui->int_sel_idx);
     lv_obj_add_event_cb(btn_interlock, int_single_btn_event_cb, LV_EVENT_ALL, ui);
 
-    // /* --- [추가됨] REPEAT 팝업을 열기 위한 버튼 생성 --- */
-    // lv_obj_t * btn_repeat_open = mode_make_btn(row_btns, "REPEAT");
-    // lv_obj_set_size(btn_repeat_open, 80, 30);
-    // lv_obj_add_style(btn_repeat_open, &g_st_set_btn, 0);
-    // lv_obj_add_style(btn_repeat_open, &g_st_set_btn_focus, LV_STATE_FOCUSED);
-    // /* 아래 구현할 REPEAT 윈도우 오픈 콜백 연결 */
-    // lv_obj_add_event_cb(btn_repeat_open, repeat_window_open_cb, LV_EVENT_CLICKED, ui);
-
-
-    /* ================= Row: START + END ================= */
+    /* ================= Row 2: START + END ================= */
     lv_obj_t * row_se = lv_obj_create(content);
     lv_obj_remove_style_all(row_se);
     lv_obj_set_width(row_se, LV_PCT(100));
@@ -300,7 +289,7 @@ void Int_window_open(ui_strobe_t * ui)
     lv_obj_t * lbl_s = lv_label_create(left);
     lv_label_set_text(lbl_s, "START");
     lv_obj_set_style_text_color(lbl_s, lv_color_white(), 0);
-    lv_obj_set_style_text_font(lbl_s, &lv_font_montserrat_12, 0); // 폰트 크기 줄임
+    lv_obj_set_style_text_font(lbl_s, &lv_font_montserrat_12, 0); 
 
     ui->int_btn_start = mode_make_btn(left, "1");
     uint8_t start = g_seq_con.start_page;
@@ -324,14 +313,14 @@ void Int_window_open(ui_strobe_t * ui)
     lv_obj_t * lbl_e = lv_label_create(right);
     lv_label_set_text(lbl_e, "END");
     lv_obj_set_style_text_color(lbl_e, lv_color_white(), 0);
-    lv_obj_set_style_text_font(lbl_e, &lv_font_montserrat_12, 0); // 폰트 크기 줄임
+    lv_obj_set_style_text_font(lbl_e, &lv_font_montserrat_12, 0); 
 
     ui->int_btn_end = mode_make_btn(right, "8");
     uint8_t end = g_seq_con.end_page;
     if(end == 0 || end > 8) end = 8;
     ui->int_end_value = end;
     int_set_btn_text(ui->int_btn_end, end);
-    lv_obj_set_size(ui->int_btn_end, 60, 30);
+    lv_obj_set_size(ui->int_btn_end, 45, 25); // START와 동일하게 축소
     lv_obj_add_style(ui->int_btn_end, &g_st_set_btn, 0);
     lv_obj_add_style(ui->int_btn_end, &g_st_set_btn_focus, LV_STATE_FOCUSED);
     lv_obj_add_style(ui->int_btn_end, &g_st_set_btn_focus, LV_STATE_PRESSED);
@@ -340,6 +329,51 @@ void Int_window_open(ui_strobe_t * ui)
     ui->int_pick_target = 0; 
     int_set_btn_text(ui->int_btn_start, ui->int_start_value);
     int_set_btn_text(ui->int_btn_end,   ui->int_end_value);
+
+    /* ================= Row 3: REPEAT 8 Slots (1~8) 새로 추가된 부분 ================= */
+    lv_obj_t * grid_cont = lv_obj_create(content);
+    lv_obj_remove_style_all(grid_cont);
+    lv_obj_set_width(grid_cont, LV_PCT(100));
+    lv_obj_set_height(grid_cont, LV_SIZE_CONTENT); // 내부 콘텐츠 크기에 맞춤
+    lv_obj_set_style_bg_opa(grid_cont, LV_OPA_TRANSP, 0);
+    
+    lv_obj_set_layout(grid_cont, LV_LAYOUT_FLEX);
+    // 좁은 간격으로 가로 배치, 넘치면 다음줄로 가도록 WRAP 설정
+    lv_obj_set_flex_flow(grid_cont, LV_FLEX_FLOW_ROW_WRAP); 
+    // 좌우 끝으로 퍼지게 하거나 중앙 정렬. 여기서는 SPACE_BETWEEN으로 꽉 채웁니다.
+    lv_obj_set_flex_align(grid_cont, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(grid_cont, 6, 0); // 위아래 간격
+    lv_obj_set_style_pad_column(grid_cont, 2, 0); // 버튼 사이 최소 간격
+
+    for(int i = 0; i < 8; i++) {
+        /* 열(Col) 생성: 위에 라벨, 아래에 버튼 */
+        lv_obj_t * col = lv_obj_create(grid_cont);
+        lv_obj_remove_style_all(col);
+        lv_obj_set_size(col, 34, 50); // 아주 좁게 설정하여 8개가 쏙 들어가도록 함
+        lv_obj_set_layout(col, LV_LAYOUT_FLEX);
+        lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_row(col, 4, 0); // 라벨과 버튼 사이 간격
+
+        /* 상단 번호 라벨 (1~8) */
+        lv_obj_t * lbl_num = lv_label_create(col);
+        lv_label_set_text_fmt(lbl_num, "%d", i + 1);
+        lv_obj_set_style_text_color(lbl_num, lv_color_hex(0x2DE0C7), 0);
+        lv_obj_set_style_text_font(lbl_num, &lv_font_montserrat_12, 0);
+
+        /* 하단 조절 버튼 */
+        char buf_val[4];
+        snprintf(buf_val, sizeof(buf_val), "%d", g_seq_con.repeat_page[i]);
+        
+        ui->repeat_btns[i] = mode_make_btn(col, buf_val);
+        lv_obj_set_size(ui->repeat_btns[i], 32, 25); // 작게 축소
+        lv_obj_add_style(ui->repeat_btns[i], &g_st_set_btn, 0);
+        lv_obj_add_style(ui->repeat_btns[i], &g_st_set_btn_focus, LV_STATE_FOCUSED);
+        lv_obj_add_style(ui->repeat_btns[i], &g_st_set_btn_focus, LV_STATE_EDITED);
+        
+        lv_obj_set_user_data(ui->repeat_btns[i], (void*)(uintptr_t)i);
+        lv_obj_add_event_cb(ui->repeat_btns[i], repeat_slot_btn_event_cb, LV_EVENT_ALL, ui);
+    }
 
     /* ================= Close Button ================= */
     ui->INT_btn_close = lv_btn_create(ui->INT_panel);
@@ -373,14 +407,19 @@ void Int_window_open(ui_strobe_t * ui)
     if(enc) lv_indev_wait_release(enc);
     if(kp)  lv_indev_wait_release(kp);
 
-    /* --- [수정됨] REPEAT 버튼도 엔코더 그룹에 포함 --- */
+    /* 그룹에 객체 순서대로 추가 */
     lv_group_add_obj(ui->INT_grp, btn_interlock); 
-    // lv_group_add_obj(ui->INT_grp, btn_repeat_open); 
     lv_group_add_obj(ui->INT_grp, ui->int_btn_start);
     lv_group_add_obj(ui->INT_grp, ui->int_btn_end);
+    
+    // 새로 추가한 8개 REPEAT 버튼도 그룹에 등록
+    for(int i = 0; i < 8; i++) {
+        lv_group_add_obj(ui->INT_grp, ui->repeat_btns[i]);
+    }
+    
     lv_group_add_obj(ui->INT_grp, ui->INT_btn_close);
 
-    lv_group_focus_obj(btn_interlock);
+    lv_group_focus_obj(btn_interlock); // 시작 시 첫 번째 요소에 포커스
 }
 
 void int_single_btn_event_cb(lv_event_t * e)
@@ -466,40 +505,6 @@ void Int_close_btn_cb(lv_event_t * e)
 }
 
 /* ================= REPEAT 윈도우 닫기 콜백 ================= */
-static void repeat_close_btn_cb(lv_event_t * e)
-{
-    ui_strobe_t * ui = (ui_strobe_t *)lv_event_get_user_data(e);
-    if(!ui || !ui->repeat_mask) return;
-
-    /* 이전 엔코더 그룹 복구 */
-    lv_indev_t * enc = lv_port_indev_get_encoder();
-    lv_indev_t * kp  = lv_port_indev_get_keypad();
-    if(enc && ui->repeat_grp_prev) lv_indev_set_group(enc, ui->repeat_grp_prev);
-    if(kp && ui->repeat_grp_prev)  lv_indev_set_group(kp,  ui->repeat_grp_prev);
-
-    /* 기본 그룹을 이전 창(INT)의 그룹으로 재설정 */
-    if(ui->repeat_grp_prev) lv_group_set_default(ui->repeat_grp_prev);
-
-    /* 현재 REPEAT 그룹 제거 */
-    if(ui->repeat_grp) {
-        lv_group_delete(ui->repeat_grp);
-        ui->repeat_grp = NULL;
-    }
-
-    if(ui->repeat_mask) {
-        lv_obj_del(ui->repeat_mask); // delete보다 lv_obj_del 권장
-    }
-
-    /* 오브젝트 제거 및 포인터 초기화 */
-    lv_obj_delete(ui->repeat_mask);
-    ui->repeat_mask = NULL;
-    ui->repeat_panel = NULL;
-    ui->repeat_grp = NULL;
-
-    for(int i = 0; i < 8; i++) {
-        ui->repeat_btns[i] = NULL;
-    }
-}
 
 /* ================= REPEAT 값 순환 변경 콜백 (0->1->2->3->4->5->0) ================= */
 static void repeat_slot_btn_event_cb(lv_event_t * e)
@@ -510,14 +515,15 @@ static void repeat_slot_btn_event_cb(lv_event_t * e)
     lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t * btn = lv_event_get_target(e);
     
-    /* 몇 번째 슬롯(0~7)인지 저장해 둔 인덱스 추출 */
+    /* 몇 번째 슬롯(0~7)인지 추출 */
     int slot_idx = (int)(uintptr_t)lv_obj_get_user_data(btn);
 
     /* 1. 클릭 시: 편집(Editing) 모드 토글 */
     if(code == LV_EVENT_CLICKED) {
-        if(ui->repeat_grp) {
-            bool ed = lv_group_get_editing(ui->repeat_grp);
-            lv_group_set_editing(ui->repeat_grp, !ed);
+        /* ★ 수정됨: repeat_grp가 아닌 INT_grp를 사용합니다! */
+        if(ui->INT_grp) {
+            bool ed = lv_group_get_editing(ui->INT_grp);
+            lv_group_set_editing(ui->INT_grp, !ed);
             
             lv_indev_t * enc = lv_port_indev_get_encoder();
             if(enc) lv_indev_wait_release(enc);
@@ -530,9 +536,10 @@ static void repeat_slot_btn_event_cb(lv_event_t * e)
         uint32_t key = lv_event_get_key(e);
 
         if(key == LV_KEY_ENTER) {
-            if(ui->repeat_grp) {
-                bool ed = lv_group_get_editing(ui->repeat_grp);
-                lv_group_set_editing(ui->repeat_grp, !ed);
+            /* ★ 수정됨: repeat_grp가 아닌 INT_grp를 사용합니다! */
+            if(ui->INT_grp) {
+                bool ed = lv_group_get_editing(ui->INT_grp);
+                lv_group_set_editing(ui->INT_grp, !ed);
             }
             return;
         }
@@ -542,15 +549,15 @@ static void repeat_slot_btn_event_cb(lv_event_t * e)
         else if(key == LV_KEY_RIGHT || key == LV_KEY_NEXT) step = +1;
         else return;
 
-        /* 현재 시스템 전역 배열에서 값 읽어오기 */
+        /* 현재 설정값 읽기 (0~5) */
         int val = g_seq_con.repeat_page[slot_idx];
 
-        /* 0 -> 5 범위 순환(Wraparound) 적용 */
+        /* 순환(Wraparound) 적용 */
         val = (val + step + 6) % 6;
 
-        /* 데이터 대입 및 자동 저장 */
-        g_seq_con.repeat_page[slot_idx] = val;
-        eeprom_save_sys(); // 데이터 즉시 보존
+        /* 데이터 저장 */
+        g_seq_con.repeat_page[slot_idx] = (uint8_t)val;
+        eeprom_save_sys();
 
         /* 버튼 텍스트 업데이트 */
         char buf[8];
@@ -559,161 +566,6 @@ static void repeat_slot_btn_event_cb(lv_event_t * e)
     }
 }
 
-/* ================= REPEAT 새로운 팝업창 윈도우 오픈 ================= */
-void repeat_window_open_cb(lv_event_t * e)
-{
-    ui_strobe_t * ui = (ui_strobe_t *)lv_event_get_user_data(e);
-    if(!ui || ui->repeat_mask) return;
-
-    lv_obj_t * scr = lv_screen_active();
-
-    /* ================= Mask ================= */
-    ui->repeat_mask = lv_obj_create(scr);
-    if (!ui->repeat_mask) return;
-    lv_obj_remove_style_all(ui->repeat_mask);
-    lv_obj_set_size(ui->repeat_mask, DISP_W, DISP_H);
-    lv_obj_set_pos(ui->repeat_mask, 0, 0);
-    lv_obj_set_style_bg_opa(ui->repeat_mask, LV_OPA_80, 0);
-    lv_obj_set_style_bg_color(ui->repeat_mask, lv_color_black(), 0);
-    lv_obj_add_flag(ui->repeat_mask, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_clear_flag(ui->repeat_mask, LV_OBJ_FLAG_SCROLLABLE);
-
-    /* ================= Panel ================= */
-    const lv_coord_t pw = (DISP_W * 8) / 9; // 8개 열을 다 넣어야 하므로 가로를 넓게 설정
-    const lv_coord_t ph = (DISP_H * 2) / 3;
-
-    ui->repeat_panel = lv_obj_create(ui->repeat_mask);
-    // lv_obj_remove_style_all(ui->repeat_panel); // 일단 주석 처리
-    lv_obj_set_size(ui->repeat_panel, pw, ph);
-    lv_obj_center(ui->repeat_panel);
-
-    /* 스타일을 강제로 명시 */
-    lv_obj_set_style_bg_color(ui->repeat_panel, lv_color_hex(0x0B1118), 0);
-    lv_obj_set_style_bg_opa(ui->repeat_panel, LV_OPA_COVER, 0); // OPA_COVER 확실하게
-    lv_obj_set_style_radius(ui->repeat_panel, 10, 0);
-    lv_obj_set_style_border_width(ui->repeat_panel, 2, 0);
-    lv_obj_set_style_border_color(ui->repeat_panel, lv_color_hex(0x2DE0C7), 0);
-
-    /* 세로 배치 레이아웃 (타이틀 -> 그리드 -> 클로즈버튼) */
-    // lv_obj_set_flex_flow(ui->repeat_panel, LV_FLEX_FLOW_COLUMN);
-    lv_obj_clear_flag(ui->repeat_panel, LV_OBJ_FLAG_SCROLLABLE);
-
-    /* ================= Title ================= */
-    lv_obj_t * r_title = lv_label_create(ui->repeat_panel);
-    lv_label_set_text(r_title, "REPEAT SETTING");
-    lv_obj_set_style_text_color(r_title, lv_color_white(), 0);
-    lv_obj_set_style_text_font(r_title, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_margin_bottom(r_title, 10, 0);
-
-    /* ================= Grid Layout Container (8열) ================= */
-    lv_obj_t * grid_cont = lv_obj_create(ui->repeat_panel);
-    // lv_obj_remove_style_all(grid_cont);
-    lv_obj_set_size(grid_cont, LV_PCT(100), LV_PCT(60)); // 높이를 고정값이나 퍼센트로 명시
-    // lv_obj_set_layout(grid_cont, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_flow(grid_cont, LV_FLEX_FLOW_ROW);
-    lv_obj_set_layout(grid_cont, LV_LAYOUT_FLEX);
-    lv_obj_set_flex_align(grid_cont, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(grid_cont, 2, 0);
-    // 렌더링 방지 방지
-    lv_obj_clear_flag(grid_cont, LV_OBJ_FLAG_SCROLLABLE);
-
-    /* 새 엔코더 그룹 생성 */
-    ui->repeat_grp_prev = ui->INT_grp; // 현재 INT 그룹 기억
-    ui->repeat_grp = lv_group_create();
-    lv_group_set_wrap(ui->repeat_grp, true);
-    lv_group_set_editing(ui->repeat_grp, false);
-    lv_group_set_default(ui->repeat_grp);
-
-    /* 1~8번 슬롯 생성 */
-    for(int i = 0; i < 8; i++) {
-        /* 1. 컬럼 생성 */
-        lv_obj_t * col = lv_obj_create(grid_cont);
-        
-        // 중요: 객체 생성 직후 스타일 초기화 및 크기 설정
-        lv_obj_set_size(col, 50, 80); 
-        lv_obj_set_style_bg_opa(col, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_border_width(col, 0, 0);
-        lv_obj_set_style_pad_all(col, 0, 0); // 내부 여백 0으로 설정하여 버튼 위치 안정화
-        
-        lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_flex_align(col, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-
-        /* 2. 라벨 생성 */
-        lv_obj_t * lbl_num = lv_label_create(col);
-        lv_label_set_text_fmt(lbl_num, "%d", i + 1);
-        lv_obj_set_style_text_color(lbl_num, lv_color_hex(0x2DE0C7), 0);
-        lv_obj_set_style_text_font(lbl_num, &lv_font_montserrat_12, 0); // 폰트 명시
-
-        /* 3. 버튼 생성 */
-        char buf_val[4];
-        snprintf(buf_val, sizeof(buf_val), "%d", g_seq_con.repeat_page[i]);
-        
-        ui->repeat_btns[i] = mode_make_btn(col, buf_val);
-        
-        if (ui->repeat_btns[i]) {
-            lv_obj_set_size(ui->repeat_btns[i], 40, 30);
-            
-            // 스타일 및 이벤트 등록
-            lv_obj_add_style(ui->repeat_btns[i], &g_st_set_btn, 0);
-            lv_obj_add_style(ui->repeat_btns[i], &g_st_set_btn_focus, LV_STATE_FOCUSED);
-            
-            lv_obj_set_user_data(ui->repeat_btns[i], (void*)(uintptr_t)i);
-            lv_obj_add_event_cb(ui->repeat_btns[i], repeat_slot_btn_event_cb, LV_EVENT_ALL, ui);
-            
-            /* 그룹 등록 */
-            lv_group_add_obj(ui->repeat_grp, ui->repeat_btns[i]);
-        }
-    }
-
-    /* ================= Close Button ================= */
-    lv_obj_t * btn_close = lv_btn_create(ui->repeat_panel);
-    lv_obj_set_size(btn_close, LV_PCT(100), 34);
-    lv_obj_set_style_bg_color(btn_close, lv_color_hex(0x1C2B34), 0);
-    lv_obj_set_style_bg_opa(btn_close, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(btn_close, 6, 0);
-    lv_obj_set_style_border_width(btn_close, 1, 0);
-    lv_obj_set_style_border_color(btn_close, lv_color_hex(0x2DE0C7), 0);
-    lv_obj_add_event_cb(btn_close, repeat_close_btn_cb, LV_EVENT_CLICKED, ui);
-
-    lv_obj_t * lbl_c = lv_label_create(btn_close);
-    lv_label_set_text(lbl_c, "CLOSE");
-    lv_obj_center(lbl_c);
-    
-    lv_obj_add_style(btn_close, &g_st_set_btn, 0);
-    lv_obj_add_style(btn_close, &g_st_set_btn_focus, LV_STATE_FOCUSED);
-    lv_obj_add_style(btn_close, &g_st_set_btn_focus, LV_STATE_PRESSED);
-
-    /* 닫기 버튼도 엔코더 그룹 마지막에 배치 */
-    lv_group_add_obj(ui->repeat_grp, btn_close);
-
-    /* 입력 장치를 새 REPEAT 그룹으로 이관 */
-    lv_indev_t * enc = lv_port_indev_get_encoder();
-    lv_indev_t * kp  = lv_port_indev_get_keypad();
-    if(enc) lv_indev_set_group(enc, ui->repeat_grp);
-    if(kp)  lv_indev_set_group(kp,  ui->repeat_grp);
-
-    if(enc) lv_indev_wait_release(enc);
-    if(kp)  lv_indev_wait_release(kp);
-
-    /* 첫 번째 슬롯 버튼에 포커스 조준 */
-    lv_group_focus_obj(ui->repeat_btns[0]);
-    // lv_obj_update_layout(ui->repeat_panel);
-    // lv_refr_now(NULL); // 화면 즉시 그리기 명령
-
-    /* 그룹에 객체가 추가되었는지 확인 후 포커스 */
-    if (ui->repeat_btns[0] != NULL) {
-        lv_group_focus_obj(ui->repeat_btns[0]);
-    } else {
-        // 버튼이 하나도 없으면 닫기 버튼이라도 포커스
-        lv_group_focus_obj(btn_close);
-    }
-    
-    // 레이아웃 강제 갱신 및 화면 즉시 갱신 (검은 화면 방지)
-    lv_obj_update_layout(ui->repeat_panel);
-
-    lv_obj_set_style_bg_color(ui->repeat_panel, lv_palette_main(LV_PALETTE_YELLOW), 0); 
-    lv_obj_set_style_bg_opa(ui->repeat_panel, LV_OPA_COVER, 0);
-}
 
 void int_set_btn_text(lv_obj_t * btn, uint8_t v)
 {

@@ -449,25 +449,25 @@ void mem_btn_event_bootcb(lv_event_t * e)
         n_vlue = 0;
         // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
         // eeprom_save_user(n_vlue);
-        g_user_default = n_vlue;
+        // g_user_default = n_vlue;
         //eeprom에 저장
     }else if(m == 1){
         n_vlue = 1;
         // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
         // eeprom_save_user(n_vlue);
-        g_user_default = n_vlue;
+        // g_user_default = n_vlue;
         //eeprom에 저장
     }else if(m == 2){
         n_vlue = 2; 
         // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
         // eeprom_save_user(n_vlue);
-        g_user_default = n_vlue;
+        // g_user_default = n_vlue;
         //eeprom에 저장
     }else{
         n_vlue = 0; //나머지일떄는 모두 0으로 초기화
         // eeprom_load_user(n_vlue); //eeprom에서 g_user_default를 불러와 테이블 리로드
         // eeprom_save_user(n_vlue);
-        g_user_default = n_vlue;
+        // g_user_default = n_vlue;
     }
     // else if(m == 3){
     //     n_vlue = 0;

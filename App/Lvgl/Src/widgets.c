@@ -505,11 +505,7 @@ ui_strobe_t * widgets_create_strobe_screen(void)
 
     /* STATUS 타이틀 제거 및 boot mem 라벨 추가 */
     ui->lbl_boot_info = make_info_label(p_info, "BOOT mem: 0");
-    if(ui->lbl_boot_info) {
-        char b_buf[32];
-        lv_snprintf(b_buf, sizeof(b_buf), "BOOT mem: %u", g_user_default);
-        lv_label_set_text(ui->lbl_boot_info, b_buf);
-    }
+    
 
     // ui->lbl_slot_info = make_info_label(p_info, "SLOT 1/8");
     char buf[16];
@@ -648,6 +644,11 @@ ui_strobe_t * widgets_create_strobe_screen(void)
     lv_label_set_text(ui->lbl_mode, Def_Mode_str_tbl[m]);
 
     ui->hotkey_timer = lv_timer_create(hotkey_poll_cb, 1, ui);
+
+    char b_buf[32];
+    lv_snprintf(b_buf, sizeof(b_buf), "BOOT mem: %u", g_user_default);
+    lv_label_set_text(ui->lbl_boot_info, b_buf);
+
 
     if(g_oper_mode == 1){//시퀜스 모드일 경우
         int value = g_seq_con.repeat_page[ui->seq_page];
